@@ -1,0 +1,68 @@
+config_version=5
+
+[application]
+
+config/name="Astral Ages"
+config/description="An open world RPG platformer through every fantasy"
+run/main_scene="res://src/main.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+boot_splash/show_image=true
+boot_splash/image="res://assets/textures/splash.png"
+boot_splash/fullsize=true
+boot_splash/use_filter=true
+boot_splash/bg_color=Color(0.02, 0.02, 0.06, 1)
+config/windows_native_icon=""
+
+[autoload]
+
+Game="*res://src/core/game.gd"
+Audio="*res://src/core/audio.gd"
+Dev="*res://src/core/dev.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/vsync/vsync_mode=1
+window/size/mode=2
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=60
+common/physics_interpolation=false
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+rendering_device/driver.windows="vulkan"
+textures/vram_compression/import_s3tc_bptc=true
+anti_aliasing/quality/msaa_3d=0
+anti_aliasing/quality/screen_space_aa=1
+environment/defaults/default_clear_color=Color(0.02, 0.02, 0.06, 1)
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+lights_and_shadows/positional_shadow/atlas_size=2048
+shading/overrides/force_vertex_shading=false
+environment/ssao/quality=1
+environment/volumetric_fog/volume_size=64
+environment/volumetric_fog/volume_depth=64
+mesh_lod/lod_change/threshold_pixels=2.0
+occlusion_culling/use_occlusion_culling=false
+textures/default_filters/anisotropic_filtering_level=3
+
+[debug]
+
+gdscript/warnings/inference_on_variant=0
+gdscript/warnings/unused_parameter=0
+gdscript/warnings/unused_variable=0
+gdscript/warnings/shadowed_variable=0
+gdscript/warnings/shadowed_variable_base_class=0
+gdscript/warnings/narrowing_conversion=0
+gdscript/warnings/integer_division=0

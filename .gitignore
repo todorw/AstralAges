@@ -1,0 +1,26 @@
+# Reference screenshots stay local
+media/
+
+# Godot cache and generated files
+.godot/
+*.translation
+mono_crash.*.json
+
+# Exported game
+build/
+
+# Local copy of the engine (see README)
+tools/godot/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
