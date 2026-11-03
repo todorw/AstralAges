@@ -1,0 +1,88 @@
+@new
+@wait 60
+@state
+@tp -296 -392
+@wait 60
+@talk
+@wait 5
+@nextdialog
+@nextdialog
+@nextdialog
+@nextdialog
+@nextdialog
+@wait 5
+@state
+@tp -760 -10
+@wait 80
+@log
+@bosskill
+@wait 200
+@state
+@tp -2200 1340
+@wait 10
+@attune
+@travel 0
+@wait 80
+@log
+@levelup
+@money
+@shop smith
+@wait 10
+@shot f_shop
+@menu 0
+@wait 5
+@shot f_menu_hero
+@menu 1
+@wait 5
+@menu 1
+@wait 5
+@shot f_menu_gear
+@menu 2
+@wait 5
+@menu 2
+@wait 5
+@shot f_menu_quests
+@menu 3
+@wait 5
+@menu 3
+@wait 5
+@shot f_menu_atlas
+@menu 4
+@wait 5
+@menu 4
+@wait 5
+@shot f_menu_map
+@menu 5
+@wait 5
+@menu 5
+@wait 5
+@shot f_menu_settings
+@menu 5
+@wait 5
+@potion
+@wait 10
+@log
+@savetest
+@die
+@wait 260
+@log
+@state
+@press forward
+@press sprint
+@wait 40
+@release sprint
+@release forward
+@tap whistle
+@wait 20
+@tap roll
+@wait 40
+@tap attack
+@wait 14
+@tap attack
+@wait 14
+@tap attack
+@wait 40
+@tap bolt
+@wait 30
+@log
+@quit
