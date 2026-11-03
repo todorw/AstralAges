@@ -1,6 +1,13 @@
 # Reference screenshots stay local
 media/
 
+# The Evernight reference game is a separate project with its own repository
+Evernight/
+
+# Editor settings
+.vscode/
+.idea/
+
 # Godot cache and generated files
 .godot/
 *.translation
