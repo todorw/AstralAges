@@ -57,6 +57,7 @@ func setup(boss_id: String, pos: Vector3) -> Boss:
 			l.omni_range = 14.0
 			add_child(l)
 	Game.enemies.append(self)
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	return self
 
 func _make_sun() -> void:
@@ -86,7 +87,7 @@ func _exit_tree() -> void:
 	if active and not dead and Game.main:
 		Game.main.boss_left(self)
 
-func take_damage(d: float, from: Vector3) -> void:
+func take_damage(d: float, from: Vector3, _knock := 0.0) -> void:
 	if dead:
 		return
 	if sky_boss:
@@ -96,9 +97,9 @@ func take_damage(d: float, from: Vector3) -> void:
 		active = true
 		Game.main.boss_started(self)
 	Effects.number(self, d, 3.0 * float(def.scale))
-	if visual and visual.mat:
-		visual.mat.set_shader_parameter("hit_flash", 1.0)
-		get_tree().create_timer(.1).timeout.connect(func(): if is_instance_valid(visual): visual.mat.set_shader_parameter("hit_flash", 0.0))
+	if visual:
+		visual.flash(1.0)
+		get_tree().create_timer(.1).timeout.connect(func(): if is_instance_valid(visual): visual.flash(0.0))
 	get_parent().add_child(Effects.burst(global_position + Vector3.UP * 2.0, Color(1, .6, .2), 14))
 	if hp <= 0.0:
 		dead = true
@@ -114,8 +115,8 @@ func _physics_process(dt: float) -> void:
 		return
 	if dead:
 		dead_t += dt
-		if visual and visual.mat:
-			visual.mat.set_shader_parameter("dissolve", clampf((dead_t - 1.5) / 2.0, 0.0, 1.0))
+		if visual:
+			visual.fade_out(clampf((dead_t - 1.5) / 2.0, 0.0, 1.0))
 		if visual and visual.rig:
 			visual.rig.update(dt)
 		if dead_t > 4.0:
