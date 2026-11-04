@@ -24,8 +24,8 @@ const SKY_BASE = {
 const S = (o) => ({ ...SKY_BASE, ...o });
 
 export const SKIES = {
-  moonteal: S({ zenith: '#04041c', horizon: '#2a2ac8', cloudA: '#3c3ce8', cloudB: '#0a0a3a', cloud: .62, stars: .5, sunColor: '#9fffe0', sunEnergy: 1.2, sunAz: 120, sunEl: 46,
-    ambient: '#2c3cb0', ambientEnergy: .7, fogColor: '#1a22a0', fogDensity: .0011, moons: [{ tex: 'moon_green', az: 120, el: 46, size: .15 }] }),
+  moonteal: S({ zenith: '#04041c', horizon: '#2a2ac8', cloudA: '#3c3ce8', cloudB: '#0a0a3a', cloud: .62, stars: .8, sunColor: '#b4c0ff', sunEnergy: 1.35, sunAz: 120, sunEl: 46,
+    ambient: '#4040c0', ambientEnergy: .7, fogColor: '#1a22a0', fogDensity: .0011, moons: [{ tex: 'moon_green', az: 120, el: 46, size: .15 }] }),
   overcastviolet: S({ zenith: '#1a1040', horizon: '#c8c8f0', cloudA: '#ffffff', cloudB: '#2a2070', cloud: .7, cloudScale: 1.3, stars: 0.1, sunColor: '#ccd4ff', sunEnergy: 1.3, sunAz: 100, sunEl: 55,
     ambient: '#5060c0', ambientEnergy: .7, fogColor: '#4048a8', fogDensity: .0008 }),
   cyanstorm: S({ zenith: '#04121a', horizon: '#0e6a60', cloudA: '#28e8c0', cloudB: '#06202a', cloud: .6, stars: .3, sunColor: '#a0fff0', sunEnergy: 1.1, sunAz: 40, sunEl: 40,
@@ -39,7 +39,7 @@ export const SKIES = {
   emberdusk: S({ zenith: '#7a1208', horizon: '#ff7a10', cloudA: '#ffb030', cloudB: '#a01408', cloud: .85, cloudScale: 1.2, sunColor: '#ffb070', sunEnergy: 1.6, sunAz: 250, sunEl: 22,
     ambient: '#a05838', ambientEnergy: .7, fogColor: '#c04010', fogDensity: .0008, particles: 'embers' }),
   hagmoon: S({ zenith: '#04040e', horizon: '#14143a', cloudA: '#26264e', cloudB: '#06060e', cloud: .45, stars: .8, sunColor: '#c8d4ff', sunEnergy: 1.1, sunAz: 335, sunEl: 44,
-    ambient: '#2a2a60', ambientEnergy: .55, fogColor: '#0a0a24', fogDensity: .001, moons: [{ tex: 'moon_hag', az: 335, el: 44, size: .34, blink: 'moon_hag_open' }] }),
+    ambient: '#2a2a60', ambientEnergy: .55, fogColor: '#0a0a24', fogDensity: .001, moons: [{ tex: 'moon_hag', az: 335, el: 38, size: .52, blink: 'moon_hag_open' }] }),
   sunface: S({ zenith: '#0a0a44', horizon: '#ff50d8', cloudA: '#ff80e0', cloudB: '#16104a', cloud: .55, stars: .8, sunColor: '#ffb078', sunEnergy: 1.2, sunAz: 300, sunEl: 34,
     ambient: '#3a30b8', ambientEnergy: .7, fogColor: '#2a1880', moons: [{ tex: 'sun_smile', az: 300, el: 38, size: .3 }, { tex: 'moon_crescent', az: 80, el: 30, size: .17 }] }),
   bloodmoon: S({ zenith: '#16020a', horizon: '#d81c20', cloudA: '#ff3020', cloudB: '#30040c', cloud: .7, sunColor: '#ff5040', sunEnergy: 1.2, sunAz: 60, sunEl: 36,
@@ -158,6 +158,35 @@ export const REGIONS = [
   R('industrial', 'The Industrial Revolution', 'ages', 1400, 2340, 'agesmoke', { elev: [34, 5, 3, .3], shape: 'flats', ground: ['t_gravel', 't_burnt'], rock: 't_darkrock', tint: '#a09080', tint2: '#706058', grass: .1, water: '#304840', enemies: ['golem'], tier: 7, road: 't_paving' }),
   R('artdeco', 'Art Deco City', 'ages', 2320, 2340, 'agesky', { elev: [30, 3, 2, .2], shape: 'flats', ground: ['t_paving', 't_gravel'], rock: 't_rock', tint: '#d8c8a8', tint2: '#b0a890', grass: .05, water: '#1080a0', enemies: ['golem'], tier: 8, road: 't_paving' }),
 ];
+
+// Post grade and fog per region, Evernight's "one place, one palette": a colour tint over the
+// frame, saturation, contrast, and the distance in metres at which the fog has fully closed.
+// Night places close in tight; daylight eras keep longer views. Crunch and vignette follow the family.
+const FAMILY_GRADE = {
+  dark: { crunch: .45, vignette: .58 }, astral: { crunch: .45, vignette: .5 }, space: { crunch: .45, vignette: .55 },
+  light: { crunch: .35, vignette: .4 }, adventure: { crunch: .4, vignette: .45 }, ages: { crunch: .35, vignette: .4 },
+};
+const GRADES = {
+  viking: ['#e8f0ff', 1.1, 1.15, 480], oldmoor: ['#e6f4e6', 1.15, 1.2, 220], starfall: ['#f4eaff', 1.3, 1.2, 460],
+  lightcity: ['#fff0d8', 1.3, 1.18, 480], crimsonstar: ['#ffe4e8', 1.35, 1.22, 380], voidreef: ['#ffe0e8', 1.4, 1.2, 340],
+  medieval: ['#fff8ec', 1.25, 1.12, 600], hatmount: ['#e8eeff', 1.35, 1.18, 280], crimsonreach: ['#ffe8ec', 1.35, 1.22, 300],
+  bonegarden: ['#eef6ff', 1.2, 1.18, 240], halovale: ['#fff6e4', 1.25, 1.16, 440], ragesun: ['#f0e8ff', 1.5, 1.16, 380],
+  astralcourt: ['#eef0ff', 1.45, 1.16, 340], harbor: ['#f4fbff', 1.25, 1.12, 650], hamlet: ['#fff0e0', 1.35, 1.18, 260],
+  moonmere: ['#e6fff8', 1.3, 1.18, 260], starriver: ['#f2eaff', 1.4, 1.18, 300], cloudspire: ['#fffaf0', 1.15, 1.08, 600],
+  blueshore: ['#e4f0ff', 1.4, 1.18, 320], cove: ['#e8f4ff', 1.35, 1.18, 340], toadfen: ['#eef8e0', 1.15, 1.2, 200],
+  ember: ['#fff0e0', 1.35, 1.18, 300], hollow: ['#f4ffe4', 1.3, 1.18, 260], hearth: ['#fffaf0', 1.22, 1.14, 520],
+  evergrove: ['#f8fff0', 1.3, 1.12, 380], roseterrace: ['#fff0f2', 1.25, 1.1, 520], saltmirror: ['#fff4f6', 1.15, 1.08, 700],
+  greece: ['#fffaf0', 1.3, 1.12, 640], cragspire: ['#f0f6f4', 1.1, 1.12, 340], highlands: ['#fff2dc', 1.28, 1.14, 560],
+  goldenriver: ['#fffaf0', 1.25, 1.14, 560], crystaldesert: ['#fff8ee', 1.2, 1.1, 640], southasia: ['#fff4e6', 1.3, 1.12, 600],
+  rome: ['#fff8ee', 1.25, 1.12, 620], florence: ['#fff6ea', 1.22, 1.12, 600], wyvern: ['#ffeedd', 1.3, 1.16, 480],
+  victorian: ['#f6f2ea', 1.05, 1.14, 360], industrial: ['#f4eee4', .95, 1.18, 300], artdeco: ['#fff8f0', 1.2, 1.15, 560],
+};
+for (const r of REGIONS) {
+  const [tint, saturation, contrast, fogFar] = GRADES[r.id];
+  const t = parseInt(tint.slice(1), 16);
+  r.grade = { tint: [((t >> 16) & 255) / 255, ((t >> 8) & 255) / 255, (t & 255) / 255], saturation, contrast, ...FAMILY_GRADE[r.family] };
+  r.fogFar = fogFar;
+}
 
 // Rivers: polylines of [x, z] in world metres. Lakes: flat discs with a level.
 export const RIVERS = [

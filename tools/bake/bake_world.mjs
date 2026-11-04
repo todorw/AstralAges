@@ -401,7 +401,7 @@ for (const [k, s] of Object.entries(SKIES)) {
 const world = {
   size: WORLD_SIZE, hmap: N, cell: CELL, tint: T, water: W,
   layers: TERRAIN_LAYERS,
-  regions: rg.map((r) => ({ id: r.id, name: r.name, family: r.family, x: r.x, z: r.z, sky: r.sky, enemies: r.enemies, tier: r.tier, music: r.music, grassTall: r.grassTall })),
+  regions: rg.map((r) => ({ id: r.id, name: r.name, family: r.family, x: r.x, z: r.z, sky: r.sky, enemies: r.enemies, tier: r.tier, music: r.music, grassTall: r.grassTall, grade: r.grade, fogFar: r.fogFar })),
   skies, skyZones, rivers: riversOut, lakes: LAKES.map((l) => ({ ...l, r: l.r })), roads: roadsOut,
   landmarks: LANDMARKS.map((l) => ({ id: l.id, kit: l.kit, region: l.region, name: l.name || l.id, x: +l.x.toFixed(2), y: +l.y.toFixed(2), z: +l.z.toFixed(2), rot: l.rot, scale: l.scale, pad: l.pad, vis: l.vis, actors: l.actors, boss: l.boss || '', travel: !!l.travel })),
   visions: Object.fromEntries(Object.entries(VISIONS).map(([k, v]) => [k, { title: v[0], caption: v[1] }])),
