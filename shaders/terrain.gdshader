@@ -73,6 +73,11 @@ void fragment() {
 	}
 
 	vec3 tint = texture(tint_tex, uv).rgb;
+	// roads and plazas keep their stone near neutral: the moonlight, the fog and the lanterns colour them
+	// only where the ground really is laid stone (cobble 10, flagstone 11), not every flattened site
+	float paved = smoothstep(0.3, 0.7, n0.a) * ((ia > 9.5 && ia < 11.5) ? 1.0 : 0.0);
+	float tl = dot(tint, vec3(0.3, 0.59, 0.11));
+	tint = mix(tint, mix(vec3(tl), tint, 0.25) * 1.05, paved);
 	float luma = dot(ca.rgb, vec3(0.3, 0.59, 0.11));
 	vec3 col = mix(ca.rgb, vec3(luma), 0.6) * tint * 2.05;
 
