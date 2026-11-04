@@ -1,71 +1,66 @@
 class_name GameUI
 extends CanvasLayer
-## HUD, dialogue, the pause menu with all its tabs, title screen and overlays. Built in code.
+## HUD, compass, dialogue, title screen, shop and overlays. The pause menu lives in menu.gd.
 
-const GOLD := Color(.86, .72, .42)
-const PANEL := Color(.03, .03, .08, .84)
-
-var head_font: Font
-var deco_font: Font
-var body_font: Font
 var root: Control
 var hud: Control
-var hp_bar: ProgressBar
-var mana_bar: ProgressBar
-var stam_bar: ProgressBar
-var xp_bar: ProgressBar
+var hp_bar: TextureProgressBar
+var mana_bar: TextureProgressBar
+var stam_bar: TextureProgressBar
+var xp_bar: TextureProgressBar
 var level_lbl: Label
 var gold_lbl: Label
+var flask_lbl: Label
+var region_box: VBoxContainer
 var region_lbl: Label
-var quest_lbl: Label
+var region_sub: Label
+var quest_box: PanelContainer
+var quest_title: Label
+var quest_desc: Label
+var quest_dist: Label
+var prompt_box: HBoxContainer
 var prompt_lbl: Label
 var toast_box: VBoxContainer
-var boss_box: Control
-var boss_bar: ProgressBar
+var boss_box: VBoxContainer
+var boss_bar: TextureProgressBar
 var boss_name: Label
-var vision_card: Control
+var vision_card: PanelContainer
 var vision_title: Label
 var vision_caption: Label
 var vision_count: Label
-var dialog: Control
+var compass: Compass
+var fps_lbl: Label
+var controls_panel: PanelContainer
+var dialog: PanelContainer
 var dialog_name: Label
-var dialog_text: RichTextLabel
+var dialog_title: Label
+var dialog_text: Label
 var dialog_lines: Array = []
 var dialog_i := 0
 var dialog_npc: Npc
-var dialog_after: Callable
-var menu: Control
-var tabs: TabContainer
+var menu: GameMenu
 var title: Control
+var title_buttons: VBoxContainer
 var fade: ColorRect
 var region_t := 0.0
 var vision_t := 0.0
-var fps_lbl: Label
-var map_tex: TextureRect
-var map_markers: Control
-
-func _unhandled_input(e: InputEvent) -> void:
-	# the world is paused while the menu is open, so closing it is handled here
-	if menu.visible and (e.is_action_pressed("menu") or e.is_action_pressed("pause") or e.is_action_pressed("map") or e.is_action_pressed("journal")):
-		toggle_menu()
-		get_viewport().set_input_as_handled()
+var type_t := 0.0
 
 func _ready() -> void:
 	layer = 5
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	head_font = _font("res://assets/fonts/Cinzel.ttf", 600)
-	deco_font = load("res://assets/fonts/CinzelDecorative.ttf")
-	body_font = _font("res://assets/fonts/EBGaramond.ttf", 500)
 	root = Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	_build_hud()
 	_build_dialog()
-	_build_menu()
+	menu = GameMenu.new()
+	menu.visible = false
+	root.add_child(menu)
 	fade = ColorRect.new()
 	fade.color = Color(0, 0, 0, 0)
-	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(fade)
 	Game.toast.connect(_on_toast)
@@ -74,162 +69,201 @@ func _ready() -> void:
 	Game.stats_changed.connect(_refresh_stats)
 	hud.visible = false
 
-func _font(path: String, weight: int) -> Font:
-	var v := FontVariation.new()
-	v.base_font = load(path)
-	v.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
-	return v
+func _unhandled_input(e: InputEvent) -> void:
+	if menu.visible and (e.is_action_pressed("menu") or e.is_action_pressed("pause") or e.is_action_pressed("map") or e.is_action_pressed("journal")):
+		toggle_menu()
+		get_viewport().set_input_as_handled()
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F1 and hud.visible:
+		controls_panel.visible = not controls_panel.visible
 
-func _label(text: String, size: int, font: Font = null, color := Color.WHITE) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_override("font", font if font else body_font)
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, .85))
-	l.add_theme_constant_override("shadow_offset_x", 1)
-	l.add_theme_constant_override("shadow_offset_y", 2)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
-
-func _panel_style(c := PANEL, border := .5) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = c
-	s.set_border_width_all(1)
-	s.border_color = Color(GOLD.r, GOLD.g, GOLD.b, border)
-	s.set_corner_radius_all(2)
-	s.content_margin_left = 14
-	s.content_margin_right = 14
-	s.content_margin_top = 10
-	s.content_margin_bottom = 10
-	return s
-
-func _bar(c: Color, w: float, h: float) -> ProgressBar:
-	var b := ProgressBar.new()
-	b.custom_minimum_size = Vector2(w, h)
-	b.show_percentage = false
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, .6)
-	bg.set_border_width_all(1)
-	bg.border_color = Color(GOLD.r, GOLD.g, GOLD.b, .4)
-	var fg := StyleBoxFlat.new()
-	fg.bg_color = c
-	b.add_theme_stylebox_override("background", bg)
-	b.add_theme_stylebox_override("fill", fg)
-	return b
+# ------------------------------------------------------------------ HUD
+func _anchor(c: Control, preset: int, pos: Vector2, size := Vector2.ZERO) -> Control:
+	c.set_anchors_preset(preset)
+	c.position = pos
+	if size != Vector2.ZERO:
+		c.size = size
+	return c
 
 func _build_hud() -> void:
 	hud = Control.new()
-	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hud)
-	var box := VBoxContainer.new()
-	box.position = Vector2(24, 20)
-	box.add_theme_constant_override("separation", 3)
-	hud.add_child(box)
-	var top := HBoxContainer.new()
-	level_lbl = _label("Lv 1", 22, head_font, GOLD)
-	gold_lbl = _label("0 gold", 18, body_font, Color(1, .9, .6))
-	top.add_child(level_lbl)
-	top.add_child(_spacer(14))
-	top.add_child(gold_lbl)
-	box.add_child(top)
-	hp_bar = _bar(Color(.72, .1, .12), 280, 15)
-	mana_bar = _bar(Color(.16, .32, .9), 230, 11)
-	stam_bar = _bar(Color(.26, .72, .4), 190, 8)
-	xp_bar = _bar(Color(.85, .7, .3), 280, 4)
+
+	# vitals, bottom left: a level medallion beside three bars
+	var vit := HBoxContainer.new()
+	vit.add_theme_constant_override("separation", 12)
+	_anchor(vit, Control.PRESET_BOTTOM_LEFT, Vector2(28, -128))
+	hud.add_child(vit)
+	var medal := PanelContainer.new()
+	medal.add_theme_stylebox_override("panel", UITheme.flat(Color(.04, .04, .1, .9), UITheme.GOLD, 2, 40, 0))
+	medal.custom_minimum_size = Vector2(72, 72)
+	var mv := VBoxContainer.new()
+	mv.alignment = BoxContainer.ALIGNMENT_CENTER
+	mv.add_theme_constant_override("separation", -6)
+	var lv := UITheme.label("LEVEL", 11, "head", UITheme.GOLD_DIM)
+	lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	level_lbl = UITheme.label("1", 32, "head_bold", UITheme.GOLD)
+	level_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mv.add_child(lv)
+	mv.add_child(level_lbl)
+	medal.add_child(mv)
+	vit.add_child(medal)
+	var bars := VBoxContainer.new()
+	bars.add_theme_constant_override("separation", 5)
+	bars.alignment = BoxContainer.ALIGNMENT_CENTER
+	hp_bar = UITheme.bar(Color(.82, .16, .16), 330, 20)
+	mana_bar = UITheme.bar(Color(.25, .45, 1), 270, 14)
+	stam_bar = UITheme.bar(Color(.4, .85, .5), 210, 9)
+	xp_bar = UITheme.bar(Color(1, .8, .35), 330, 5)
 	for b in [hp_bar, mana_bar, stam_bar, xp_bar]:
-		box.add_child(b)
-	region_lbl = _label("", 54, deco_font, Color(1, 1, 1, 0))
-	region_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		bars.add_child(b)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.add_child(UITheme.icon("ic_chest", 18, Color(1, .85, .5)))
+	gold_lbl = UITheme.label("0", 17, "head", Color(1, .88, .55))
+	row.add_child(gold_lbl)
+	row.add_child(Control.new())
+	row.get_child(2).custom_minimum_size.x = 14
+	row.add_child(UITheme.keycap("R"))
+	flask_lbl = UITheme.label("3 flasks", 16, "body", UITheme.MUTED)
+	row.add_child(flask_lbl)
+	bars.add_child(row)
+	vit.add_child(bars)
+
+	compass = Compass.new()
+	_anchor(compass, Control.PRESET_CENTER_TOP, Vector2(-320, 16), Vector2(640, 46))
+	hud.add_child(compass)
+
+	region_box = VBoxContainer.new()
+	region_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_anchor(region_box, Control.PRESET_CENTER_TOP, Vector2(-500, 98), Vector2(1000, 120))
+	region_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var d1 := UITheme.divider(520)
+	d1.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	region_lbl = UITheme.label("", 52, "deco", Color(.96, .95, 1))
 	region_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	region_lbl.position = Vector2(-700, 96)
-	region_lbl.size = Vector2(1400, 80)
-	hud.add_child(region_lbl)
-	quest_lbl = _label("", 19, body_font, Color(.95, .92, .8))
-	quest_lbl.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	quest_lbl.position = Vector2(-430, 24)
-	quest_lbl.size = Vector2(410, 300)
-	quest_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	quest_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	hud.add_child(quest_lbl)
-	prompt_lbl = _label("", 24, head_font, Color(1, 1, 1))
-	prompt_lbl.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt_lbl.position = Vector2(-500, -170)
-	prompt_lbl.size = Vector2(1000, 40)
-	hud.add_child(prompt_lbl)
+	region_sub = UITheme.label("", 18, "head", UITheme.GOLD)
+	region_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var d2 := UITheme.divider(520)
+	d2.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for c in [d1, region_lbl, region_sub, d2]:
+		region_box.add_child(c)
+	region_box.modulate.a = 0.0
+	hud.add_child(region_box)
+
+	quest_box = UITheme.panel("frame_soft", 18)
+	_anchor(quest_box, Control.PRESET_TOP_RIGHT, Vector2(-410, 20))
+	quest_box.custom_minimum_size = Vector2(390, 0)
+	var qv := VBoxContainer.new()
+	qv.add_theme_constant_override("separation", 2)
+	var qh := HBoxContainer.new()
+	qh.add_child(UITheme.icon("ic_quest", 22))
+	quest_title = UITheme.label("", 19, "head_bold", UITheme.GOLD)
+	qh.add_child(quest_title)
+	qv.add_child(qh)
+	quest_desc = UITheme.wrap(UITheme.label("", 17, "body", UITheme.INK), 350)
+	qv.add_child(quest_desc)
+	quest_dist = UITheme.label("", 15, "head", UITheme.MUTED)
+	qv.add_child(quest_dist)
+	quest_box.add_child(qv)
+	quest_box.visible = false
+	hud.add_child(quest_box)
+
+	prompt_box = HBoxContainer.new()
+	prompt_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	prompt_box.add_theme_constant_override("separation", 10)
+	_anchor(prompt_box, Control.PRESET_CENTER_BOTTOM, Vector2(-400, -210), Vector2(800, 40))
+	prompt_box.add_child(UITheme.keycap("E"))
+	prompt_lbl = UITheme.label("", 23, "head", UITheme.INK)
+	prompt_box.add_child(prompt_lbl)
+	prompt_box.visible = false
+	hud.add_child(prompt_box)
+
 	toast_box = VBoxContainer.new()
-	toast_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	toast_box.position = Vector2(-400, 190)
-	toast_box.size = Vector2(800, 200)
-	toast_box.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_anchor(toast_box, Control.PRESET_CENTER_TOP, Vector2(-450, 236), Vector2(900, 200))
 	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_box.add_theme_constant_override("separation", 4)
 	hud.add_child(toast_box)
+
 	boss_box = VBoxContainer.new()
-	boss_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	boss_box.position = Vector2(-380, -92)
-	boss_box.size = Vector2(760, 60)
-	boss_box.visible = false
-	boss_name = _label("", 24, head_font, Color(1, .86, .7))
+	_anchor(boss_box, Control.PRESET_CENTER_BOTTOM, Vector2(-420, -120), Vector2(840, 70))
+	boss_name = UITheme.label("", 26, "head_bold", Color(1, .86, .7))
 	boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	boss_bar = _bar(Color(.75, .08, .1), 760, 16)
+	boss_bar = UITheme.bar(Color(.85, .12, .14), 840, 22)
+	var bd := UITheme.divider(840)
 	boss_box.add_child(boss_name)
 	boss_box.add_child(boss_bar)
+	boss_box.add_child(bd)
+	boss_box.visible = false
 	hud.add_child(boss_box)
-	vision_card = PanelContainer.new()
-	vision_card.add_theme_stylebox_override("panel", _panel_style(Color(.02, .03, .1, .9), .9))
-	vision_card.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	vision_card.position = Vector2(36, 70)
-	vision_card.custom_minimum_size = Vector2(440, 0)
+
+	vision_card = UITheme.panel("frame", 26)
+	_anchor(vision_card, Control.PRESET_CENTER_LEFT, Vector2(30, -40))
+	vision_card.custom_minimum_size = Vector2(470, 0)
 	var vb := VBoxContainer.new()
-	vision_count = _label("", 15, head_font, GOLD)
-	vision_title = _label("", 30, deco_font, Color(.82, .92, 1))
-	vision_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vision_title.custom_minimum_size = Vector2(410, 0)
-	vision_caption = _label("", 21, body_font, Color(.9, .9, .95))
-	vision_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vision_caption.custom_minimum_size = Vector2(410, 0)
-	vb.add_child(vision_count)
+	var vh := HBoxContainer.new()
+	vh.add_child(UITheme.icon("ic_vision", 26))
+	vision_count = UITheme.label("", 15, "head_bold", UITheme.GOLD)
+	vh.add_child(vision_count)
+	vb.add_child(vh)
+	vision_title = UITheme.wrap(UITheme.label("", 32, "deco", Color(.85, .93, 1)), 420)
+	vision_caption = UITheme.wrap(UITheme.label("", 21, "body", UITheme.INK), 420)
 	vb.add_child(vision_title)
+	vb.add_child(UITheme.divider(420))
 	vb.add_child(vision_caption)
 	vision_card.add_child(vb)
 	vision_card.visible = false
 	hud.add_child(vision_card)
-	fps_lbl = _label("", 14, body_font, Color(1, 1, 1, .5))
-	fps_lbl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	fps_lbl.position = Vector2(14, -28)
+
+	fps_lbl = UITheme.label("", 14, "body", Color(1, 1, 1, .6))
+	_anchor(fps_lbl, Control.PRESET_TOP_LEFT, Vector2(14, 10))
 	hud.add_child(fps_lbl)
-	var help := _label("WASD move   Space jump   Shift sprint   LMB attack   RMB block   Q bolt   C roll   E talk   R flask   H horse   Tab menu", 16, body_font, Color(1, 1, 1, .55))
-	help.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	help.position = Vector2(-600, -32)
-	help.size = Vector2(1200, 24)
-	hud.add_child(help)
 
-func _spacer(w: int) -> Control:
-	var c := Control.new()
-	c.custom_minimum_size = Vector2(w, 0)
-	return c
+	var hint := HBoxContainer.new()
+	hint.add_theme_constant_override("separation", 8)
+	_anchor(hint, Control.PRESET_BOTTOM_RIGHT, Vector2(-190, -46))
+	hint.add_child(UITheme.keycap("F1"))
+	hint.add_child(UITheme.label("Controls", 17, "head", UITheme.MUTED))
+	hud.add_child(hint)
 
+	controls_panel = UITheme.panel("frame", 26)
+	_anchor(controls_panel, Control.PRESET_CENTER_RIGHT, Vector2(-440, -240))
+	var cg := GridContainer.new()
+	cg.columns = 2
+	cg.add_theme_constant_override("h_separation", 18)
+	cg.add_theme_constant_override("v_separation", 6)
+	for pair in [["WASD", "Move"], ["Mouse", "Look"], ["Space", "Jump, again to double jump, hold to glide"], ["Shift", "Sprint, in the air to dash"], ["LMB", "Sword combo"], ["RMB", "Block"], ["Q", "Moonbolt"], ["C", "Roll"], ["E", "Talk"], ["R", "Drink a flask"], ["H", "Whistle for your horse"], ["Tab", "Menu"], ["M", "Map"], ["J", "Atlas"], ["F11", "Fullscreen"]]:
+		cg.add_child(UITheme.keycap(pair[0]))
+		cg.add_child(UITheme.label(pair[1], 18, "body", UITheme.INK))
+	controls_panel.add_child(cg)
+	controls_panel.visible = false
+	hud.add_child(controls_panel)
+
+# ------------------------------------------------------------------ dialogue
 func _build_dialog() -> void:
-	dialog = PanelContainer.new()
-	dialog.add_theme_stylebox_override("panel", _panel_style(Color(.02, .02, .06, .92), .8))
+	dialog = UITheme.panel("frame", 30)
 	dialog.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	dialog.position = Vector2(-470, -260)
-	dialog.custom_minimum_size = Vector2(940, 200)
+	dialog.position = Vector2(-520, -300)
+	dialog.custom_minimum_size = Vector2(1040, 220)
 	var v := VBoxContainer.new()
-	dialog_name = _label("", 24, head_font, GOLD)
-	dialog_text = RichTextLabel.new()
-	dialog_text.custom_minimum_size = Vector2(900, 112)
-	dialog_text.add_theme_font_override("normal_font", body_font)
-	dialog_text.add_theme_font_size_override("normal_font_size", 25)
-	dialog_text.bbcode_enabled = false
-	dialog_text.scroll_active = false
-	dialog_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var hint := _label("Click or press E to continue", 16, body_font, Color(1, 1, 1, .5))
-	v.add_child(dialog_name)
+	v.add_theme_constant_override("separation", 6)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	dialog_name = UITheme.label("", 28, "head_bold", UITheme.GOLD)
+	dialog_title = UITheme.label("", 18, "head", UITheme.MUTED)
+	dialog_title.size_flags_vertical = Control.SIZE_SHRINK_END
+	h.add_child(dialog_name)
+	h.add_child(dialog_title)
+	v.add_child(h)
+	v.add_child(UITheme.divider(980))
+	dialog_text = UITheme.wrap(UITheme.label("", 25, "body", UITheme.INK), 980)
+	dialog_text.custom_minimum_size.y = 100
 	v.add_child(dialog_text)
+	var hint := HBoxContainer.new()
+	hint.alignment = BoxContainer.ALIGNMENT_END
+	hint.add_child(UITheme.keycap("E"))
+	hint.add_child(UITheme.label("continue", 16, "head", UITheme.MUTED))
 	v.add_child(hint)
 	dialog.add_child(v)
 	dialog.visible = false
@@ -242,19 +276,28 @@ func open_dialog(n: Npc) -> void:
 	if Game.talked.has(n.npc_id) and d.has("after"):
 		dialog_lines = d.after
 	dialog_i = 0
-	dialog_name.text = "%s  -  %s" % [d.name, d.get("title", "")]
-	dialog_text.text = dialog_lines[0]
+	dialog_name.text = d.name
+	dialog_title.text = d.get("title", "")
+	_show_line()
 	dialog.visible = true
 	Game.player.lock(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Audio.sfx("talk")
 
+func _show_line() -> void:
+	dialog_text.text = dialog_lines[dialog_i]
+	dialog_text.visible_ratio = 0.0
+	type_t = 0.0
+
 func dialog_next() -> void:
+	if dialog_text.visible_ratio < 1.0:
+		dialog_text.visible_ratio = 1.0     # first press finishes the line
+		return
 	dialog_i += 1
 	if dialog_i >= dialog_lines.size():
 		_close_dialog()
 		return
-	dialog_text.text = dialog_lines[dialog_i]
+	_show_line()
 	Audio.sfx("talk", 1.1)
 
 func _close_dialog() -> void:
@@ -276,265 +319,74 @@ func _close_dialog() -> void:
 	if d.has("shop"):
 		open_shop(d.shop)
 
-# ---- pause menu ----
-func _build_menu() -> void:
-	menu = PanelContainer.new()
-	menu.add_theme_stylebox_override("panel", _panel_style(Color(.02, .02, .06, .95), .7))
-	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
-	menu.offset_left = 90
-	menu.offset_right = -90
-	menu.offset_top = 50
-	menu.offset_bottom = -50
-	tabs = TabContainer.new()
-	tabs.add_theme_font_override("font", head_font)
-	tabs.add_theme_font_size_override("font_size", 19)
-	menu.add_child(tabs)
-	menu.visible = false
-	root.add_child(menu)
-	for t in ["Hero", "Gear", "Quests", "Atlas", "Map", "Settings"]:
-		var s := ScrollContainer.new()
-		s.name = t
-		s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		var v := VBoxContainer.new()
-		v.name = "body"
-		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		v.add_theme_constant_override("separation", 7)
-		s.add_child(v)
-		tabs.add_child(s)
-	tabs.tab_changed.connect(func(_i): refresh_menu())
-
-func _tab(n: String) -> VBoxContainer:
-	var v: VBoxContainer = tabs.get_node(n).get_node("body")
-	for c in v.get_children():
-		c.queue_free()
-	return v
-
+# ------------------------------------------------------------------ menu
 func toggle_menu(tab := -1) -> void:
-	menu.visible = not menu.visible
-	Game.main.set_paused(menu.visible)
 	if menu.visible:
-		if tab >= 0:
-			tabs.current_tab = tab
-		refresh_menu()
+		menu.close()
+		if Game.main.in_game:
+			Game.main.set_paused(false)
+		elif title:
+			title.visible = true
+	else:
+		menu.open(tab, Game.main.in_game)
+		if Game.main.in_game:
+			Game.main.set_paused(true)
 
-func _button(text: String, cb: Callable, size := 20) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.add_theme_font_override("font", head_font)
-	b.add_theme_font_size_override("font_size", size)
-	b.add_theme_stylebox_override("normal", _panel_style(Color(.08, .08, .16, .9), .5))
-	b.add_theme_stylebox_override("hover", _panel_style(Color(.2, .16, .32, .95), .9))
-	b.add_theme_stylebox_override("pressed", _panel_style(Color(.3, .2, .1, .95), 1))
-	b.add_theme_stylebox_override("focus", _panel_style(Color(.2, .16, .32, .95), .9))
-	b.pressed.connect(func():
-		Audio.sfx("click")
-		cb.call())
-	return b
-
-func refresh_menu() -> void:
-	match tabs.get_tab_title(tabs.current_tab):
-		"Hero":
-			_tab_hero()
-		"Gear":
-			_tab_gear()
-		"Quests":
-			_tab_quests()
-		"Atlas":
-			_tab_atlas()
-		"Map":
-			_tab_map()
-		"Settings":
-			_tab_settings()
-
-func _tab_hero() -> void:
-	var v := _tab("Hero")
-	v.add_child(_label("Level %d" % Game.level, 34, deco_font, GOLD))
-	v.add_child(_label("Experience  %d / %d" % [Game.xp, Game.xp_needed()], 22))
-	v.add_child(_label("Health %d    Mana %d    Attack %d    Magic %d    Armour %d" % [Game.max_hp(), Game.max_mana(), Game.attack_power(), Game.magic_power(), Game.defense()], 22))
-	v.add_child(_label("Visions %d / 119     Sigils %d / 4     Played %d min" % [Game.visions.size(), Game.sigils.size(), int(Game.play_time / 60.0)], 22))
-	v.add_child(_label("Skill points: %d" % Game.skill_points, 24, head_font, Color(.7, .9, 1)))
-	for s in [["str", "Strength", "Harder sword hits"], ["vit", "Vitality", "More health and stamina"], ["arc", "Arcana", "More mana, stronger bolts"]]:
-		var h := HBoxContainer.new()
-		h.add_child(_label("%s  %d   %s" % [s[1], Game.skills[s[0]], s[2]], 22))
-		var key: String = s[0]
-		if Game.skill_points > 0:
-			h.add_child(_spacer(20))
-			h.add_child(_button("+", func():
-				Game.skills[key] += 1
-				Game.skill_points -= 1
-				Game.hp = min(Game.hp + 18, Game.max_hp())
-				Game.stats_changed.emit()
-				refresh_menu()))
-		v.add_child(h)
-	v.add_child(_label("Abilities", 24, head_font, GOLD))
-	var names := {"double_jump": "Double Jump", "air_dash": "Air Dash (Shift in the air)", "glide": "Cape Glide (hold Space falling)", "moon_step": "Moon Step (third jump)", "horse": "Horse Whistle (H)"}
-	for k in names:
-		v.add_child(_label(("  ✦ " if Game.abilities[k] else "  ✧ ") + (names[k] if Game.abilities[k] else "???"), 21))
-
-func _tab_gear() -> void:
-	var v := _tab("Gear")
-	v.add_child(_label("Equipped", 24, head_font, GOLD))
-	for slot in ["weapon", "armor", "ring"]:
-		var it := Game.item(Game.equip[slot])
-		v.add_child(_label("%s:  %s" % [slot.capitalize(), it.get("name", "nothing")], 22))
-	v.add_child(_label("Owned", 24, head_font, GOLD))
-	for id in Game.owned:
-		var it := Game.item(id)
-		var key: String = id
-		v.add_child(_button("Equip %s" % it.name, func():
-			Game.equip[it.type] = key
-			Game.stats_changed.emit()
-			refresh_menu(), 17))
-	v.add_child(_label("Consumables", 24, head_font, GOLD))
-	for id in Game.inventory:
-		var it := Game.item(id)
-		if int(Game.inventory[id]) > 0:
-			v.add_child(_label("%s x%d   %s" % [it.name, Game.inventory[id], it.desc], 21))
-
-func _tab_quests() -> void:
-	var v := _tab("Quests")
-	for st in ["active", "done"]:
-		v.add_child(_label("Current" if st == "active" else "Completed", 24, head_font, GOLD))
-		for id in Game.quests:
-			if Game.quests[id] == st:
-				var q: Dictionary = Game.content.quests[id]
-				v.add_child(_label(q.title, 23, head_font))
-				if st == "active":
-					var l := _label(q.desc, 20)
-					l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-					l.custom_minimum_size = Vector2(1000, 0)
-					v.add_child(l)
-
-func _tab_atlas() -> void:
-	var v := _tab("Atlas")
-	v.add_child(_label("The Torn Atlas   %d / 119 pages" % Game.visions.size(), 28, deco_font, GOLD))
-	var g := GridContainer.new()
-	g.columns = 3
-	g.add_theme_constant_override("h_separation", 18)
-	g.add_theme_constant_override("v_separation", 3)
-	v.add_child(g)
-	var keys: Array = Game.world.visions.keys()
-	keys.sort()
-	var n := 1
-	for k in keys:
-		var found: bool = Game.visions.has(k)
-		var t: String = "%03d  %s" % [n, Game.world.visions[k].title if found else "? ? ?"]
-		var l := _label(t, 18, body_font, Color(.85, .9, 1) if found else Color(1, 1, 1, .32))
-		l.custom_minimum_size = Vector2(380, 0)
-		if found:
-			l.tooltip_text = Game.world.visions[k].caption
-			l.mouse_filter = Control.MOUSE_FILTER_PASS
-		g.add_child(l)
-		n += 1
-
-func _tab_map() -> void:
-	var v := _tab("Map")
-	v.add_child(_label("Click a waystone to travel. Waystones you have not touched stay dark.", 19))
-	var holder := Control.new()
-	var size := 640.0
-	holder.custom_minimum_size = Vector2(size, size)
-	v.add_child(holder)
-	var tr := TextureRect.new()
-	tr.texture = load("res://assets/world/map.png")
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.size = Vector2(size, size)
-	holder.add_child(tr)
-	var to_map := func(x: float, z: float) -> Vector2:
-		return Vector2((x + Game.HALF) / 6144.0, (z + Game.HALF) / 6144.0) * size
-	for r in Game.world.regions:
-		var l := _label(r.name, 11, head_font, Color(1, 1, 1, .85))
-		l.position = to_map.call(r.x, r.z) - Vector2(40, 8)
-		holder.add_child(l)
-	for s in Game.main.populate.stones:
-		var known: bool = Game.waystones.has(s.id)
-		var b := Button.new()
-		b.text = "◆"
-		b.flat = true
-		b.add_theme_color_override("font_color", Color(.5, .85, 1) if known else Color(.3, .3, .35))
-		b.position = to_map.call(s.pos.x, s.pos.z) - Vector2(11, 16)
-		b.tooltip_text = s.name
-		b.disabled = not known
-		var at: Vector3 = s.pos
-		b.pressed.connect(func():
-			toggle_menu()
-			Game.main.travel_to(at))
-		holder.add_child(b)
-	var me := _label("✦", 26, body_font, Color(1, .35, .25))
-	me.position = to_map.call(Game.player.global_position.x, Game.player.global_position.z) - Vector2(8, 16)
-	holder.add_child(me)
-
-func _tab_settings() -> void:
-	var v := _tab("Settings")
-	v.add_child(_label("Graphics", 24, head_font, GOLD))
-	var h := HBoxContainer.new()
-	for i in 4:
-		var names := ["Low", "Medium", "High", "Ultra"]
-		var idx := i
-		h.add_child(_button(("▸ " if Game.quality == i else "") + names[i], func():
-			Game.quality = idx
-			Game.save_settings()
-			Game.main.apply_quality()
-			refresh_menu()))
-	v.add_child(h)
-	v.add_child(_label("Grass and tree density change after restarting the game.", 18, body_font, Color(1, 1, 1, .6)))
-	_slider(v, "Mouse sensitivity", Game.mouse_sens, .2, 2.5, func(x): Game.mouse_sens = x)
-	_slider(v, "Music", Game.vol_music, 0.0, 1.0, func(x):
-		Game.vol_music = x
-		Audio.update_volume())
-	_slider(v, "Sound", Game.vol_sfx, 0.0, 1.0, func(x): Game.vol_sfx = x)
-	var row := HBoxContainer.new()
-	row.add_child(_button("Save", func():
-		Game.save_game()
-		Game.toast.emit("Game saved", Color(.7, 1, .8))))
-	row.add_child(_spacer(12))
-	row.add_child(_button("Quit to Desktop", func():
-		Game.save_game()
-		Game.save_settings()
-		get_tree().quit()))
-	v.add_child(row)
-
-func _slider(parent: Control, text: String, val: float, lo: float, hi: float, cb: Callable) -> void:
-	var h := HBoxContainer.new()
-	var l := _label(text, 21)
-	l.custom_minimum_size = Vector2(240, 0)
-	var s := HSlider.new()
-	s.min_value = lo
-	s.max_value = hi
-	s.step = .01
-	s.value = val
-	s.custom_minimum_size = Vector2(300, 22)
-	s.value_changed.connect(func(x):
-		cb.call(x)
-		Game.save_settings())
-	h.add_child(l)
-	h.add_child(s)
-	parent.add_child(h)
-
+# ------------------------------------------------------------------ shop
 func open_shop(id: String) -> void:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", _panel_style(Color(.02, .02, .06, .95), .8))
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, .5)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	var p := UITheme.panel("frame", 32)
 	p.set_anchors_preset(Control.PRESET_CENTER)
-	p.position = Vector2(-340, -270)
-	p.custom_minimum_size = Vector2(680, 540)
+	p.position = Vector2(-380, -330)
+	p.custom_minimum_size = Vector2(760, 0)
 	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
 	p.add_child(v)
-	root.add_child(p)
+	dim.add_child(p)
 	Game.player.lock(true)
-	_fill_shop(v, p, id)
+	_fill_shop(v, dim, id)
 
-func _fill_shop(v: VBoxContainer, p: Control, id: String) -> void:
+func _fill_shop(v: VBoxContainer, dim: Control, id: String) -> void:
 	for c in v.get_children():
 		c.queue_free()
-	v.add_child(_label("Wares     (you have %d gold)" % Game.gold, 26, head_font, GOLD))
+	var h := HBoxContainer.new()
+	h.add_child(UITheme.label("WARES", 30, "head_bold", UITheme.GOLD))
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(sp)
+	h.add_child(UITheme.icon("ic_chest", 22, Color(1, .85, .5)))
+	h.add_child(UITheme.label("%d gold" % Game.gold, 22, "head", Color(1, .88, .55)))
+	v.add_child(h)
+	v.add_child(UITheme.divider(690))
 	for it_id in Game.content.shops[id]:
 		var it := Game.item(it_id)
 		var key: String = it_id
 		var owned_it: bool = Game.owned.has(key)
-		var t: String = "%s   %d gold" % [it.name, it.price]
-		if owned_it:
-			t = "%s   owned" % it.name
-		var b := _button(t, func():
-			if owned_it or Game.gold < int(it.price):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", -2)
+		var stat := ""
+		if it.has("atk"):
+			stat = "Attack +%d" % it.atk
+		elif it.has("def"):
+			stat = "Armour +%d" % it.def
+		elif it.has("heal"):
+			stat = "Heals %d" % it.heal
+		elif it.has("mana"):
+			stat = "Mana +%d" % it.mana
+		elif it.has("hp"):
+			stat = "Health +%d" % it.hp
+		info.add_child(UITheme.label(it.name, 21, "head", UITheme.INK))
+		info.add_child(UITheme.label("%s   -   %s" % [stat, it.desc], 16, "body", UITheme.MUTED))
+		row.add_child(info)
+		var can: bool = not owned_it and Game.gold >= int(it.price)
+		var b := UITheme.button("Owned" if owned_it else "%d gold" % it.price, func():
+			if not can:
 				Audio.sfx("deny")
 				return
 			Game.add_gold(-int(it.price))
@@ -545,47 +397,68 @@ func _fill_shop(v: VBoxContainer, p: Control, id: String) -> void:
 				Game.equip[it.type] = key
 			Game.stats_changed.emit()
 			Audio.sfx("buy")
-			_fill_shop(v, p, id), 18)
-		b.tooltip_text = it.desc
-		v.add_child(b)
-	v.add_child(_button("Leave", func():
-		p.queue_free()
-		Game.player.lock(false)))
+			_fill_shop(v, dim, id), 17)
+		b.custom_minimum_size.x = 130
+		b.disabled = not can
+		row.add_child(b)
+		v.add_child(row)
+	v.add_child(UITheme.divider(690))
+	var leave := UITheme.button("Leave", func():
+		dim.queue_free()
+		Game.player.lock(false))
+	leave.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(leave)
 
-# ---- title and overlays ----
+# ------------------------------------------------------------------ title
 func show_title(on_new: Callable, on_continue: Callable) -> void:
 	title = Control.new()
-	title.set_anchors_preset(Control.PRESET_FULL_RECT)
+	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(title)
-	var t := _label("ASTRAL AGES", 104, deco_font, Color(.9, .94, 1))
-	t.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.position = Vector2(-800, 80)
-	t.size = Vector2(1600, 140)
-	title.add_child(t)
-	var sub := _label("a hundred and nineteen pages of every fantasy", 28, body_font, GOLD)
-	sub.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.position = Vector2(-600, 210)
-	sub.size = Vector2(1200, 50)
-	title.add_child(sub)
-	var v := VBoxContainer.new()
-	v.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	v.position = Vector2(70, -300)
-	v.add_theme_constant_override("separation", 9)
-	v.custom_minimum_size = Vector2(320, 0)
-	title.add_child(v)
+	var shade := TextureRect.new()
+	var g := GradientTexture2D.new()
+	var gr := Gradient.new()
+	gr.colors = PackedColorArray([Color(0, 0, 0, .7), Color(0, 0, 0, 0)])
+	g.gradient = gr
+	g.fill_from = Vector2(0, .5)
+	g.fill_to = Vector2(.6, .5)
+	shade.texture = g
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.add_child(shade)
+	var col := VBoxContainer.new()
+	col.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	col.position = Vector2(90, -260)
+	col.add_theme_constant_override("separation", 6)
+	title.add_child(col)
+	col.add_child(UITheme.label("ASTRAL AGES", 96, "deco", Color(.93, .95, 1)))
+	var d := UITheme.divider(560)
+	col.add_child(d)
+	col.add_child(UITheme.label("a hundred and nineteen pages of every fantasy", 26, "body", UITheme.GOLD))
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 40
+	col.add_child(gap)
+	title_buttons = VBoxContainer.new()
+	title_buttons.add_theme_constant_override("separation", 10)
+	col.add_child(title_buttons)
+	var add := func(text: String, cb: Callable):
+		var b := UITheme.button(text, cb, 24)
+		b.custom_minimum_size = Vector2(380, 56)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		title_buttons.add_child(b)
 	if Game.has_save():
-		v.add_child(_button("Continue", on_continue, 24))
-	v.add_child(_button("New Game", on_new, 24))
-	var q := _button("Quality: " + ["Low", "Medium", "High", "Ultra"][Game.quality], func(): pass, 20)
-	q.pressed.connect(func():
-		Game.quality = (Game.quality + 1) % 4
-		Game.save_settings()
-		Game.main.apply_quality()
-		q.text = "Quality: " + ["Low", "Medium", "High", "Ultra"][Game.quality])
-	v.add_child(q)
-	v.add_child(_button("Quit", func(): get_tree().quit(), 20))
+		add.call("Continue", on_continue)
+	add.call("New Game", on_new)
+	add.call("Settings", func():
+		title.visible = false
+		menu.open(5, false))
+	add.call("Quit", func(): get_tree().quit())
+	var foot := UITheme.label("Godot 4.7   -   F11 fullscreen", 15, "body", Color(1, 1, 1, .4))
+	foot.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	foot.position = Vector2(90, -44)
+	title.add_child(foot)
+
+func hide_title_buttons() -> void:
+	title_buttons.visible = false
 
 func hide_title() -> void:
 	if title:
@@ -596,7 +469,7 @@ func hide_title() -> void:
 	_refresh_quest()
 
 func caption(text: String, seconds := 5.0) -> void:
-	var l := _label(text, 34, body_font, Color(1, 1, 1))
+	var l := UITheme.label(text, 34, "body", Color(1, 1, 1))
 	l.set_anchors_preset(Control.PRESET_CENTER)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -614,52 +487,76 @@ func fade_to(a: float, time: float) -> void:
 
 func show_ending() -> void:
 	fade_to(.85, 3.0)
-	var l := _label("The sun goes out, and comes back kinder.\n\n%d of 119 Visions recovered.\nThe Atlas remembers you.\n\nYou may keep walking. The island has no hurry." % Game.visions.size(), 34, body_font, Color(1, 1, 1))
-	l.set_anchors_preset(Control.PRESET_CENTER)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.position = Vector2(-600, -200)
-	l.size = Vector2(1200, 400)
-	root.add_child(l)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_CENTER)
+	v.position = Vector2(-600, -220)
+	v.custom_minimum_size = Vector2(1200, 0)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	var t := UITheme.label("The sun goes out, and comes back kinder.", 44, "deco", Color(1, .95, .85))
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	var d := UITheme.divider(700)
+	d.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(d)
+	var b := UITheme.label("%d of 119 Visions recovered. The Atlas remembers you.\nYou may keep walking. The island has no hurry." % Game.visions.size(), 28, "body", UITheme.INK)
+	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(b)
+	root.add_child(v)
+	v.modulate.a = 0.0
 	var tw := create_tween()
-	tw.tween_interval(10.0)
-	tw.tween_property(l, "modulate:a", 0.0, 2.0)
-	tw.tween_callback(l.queue_free)
+	tw.tween_interval(2.0)
+	tw.tween_property(v, "modulate:a", 1.0, 2.0)
+	tw.tween_interval(9.0)
+	tw.tween_property(v, "modulate:a", 0.0, 2.0)
+	tw.tween_callback(v.queue_free)
 	tw.tween_callback(func(): fade_to(0.0, 2.0))
 
-# ---- updates ----
+# ------------------------------------------------------------------ updates
 func _on_toast(text: String, c: Color) -> void:
-	var l := _label(text, 25, head_font, c)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast_box.add_child(l)
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UITheme.flat(Color(.02, .02, .06, .72), Color(c.r, c.g, c.b, .6), 1, 3, 10))
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var l := UITheme.label(text, 22, "head", c)
+	p.add_child(l)
+	toast_box.add_child(p)
+	p.modulate.a = 0.0
 	var tw := create_tween()
-	tw.tween_interval(3.0)
-	tw.tween_property(l, "modulate:a", 0.0, .8)
-	tw.tween_callback(l.queue_free)
+	tw.tween_property(p, "modulate:a", 1.0, .25)
+	tw.tween_interval(3.2)
+	tw.tween_property(p, "modulate:a", 0.0, .8)
+	tw.tween_callback(p.queue_free)
 
 func _on_vision(id: String) -> void:
 	var v: Dictionary = Game.world.visions[id]
-	vision_count.text = "VISION  %d / 119" % Game.visions.size()
+	vision_count.text = "  VISION  %d / 119" % Game.visions.size()
 	vision_title.text = v.title
 	vision_caption.text = v.caption
 	vision_card.visible = true
 	vision_card.modulate.a = 1.0
-	vision_t = 6.0
+	vision_t = 6.5
 	if id == "IMG_9532":
 		Game.toast.emit("Low Battery: 20% mana remaining.", Color(1, .6, .5))
 
 func show_region(n: String) -> void:
 	region_lbl.text = n
-	region_t = 5.0
+	var r: Dictionary = Game.region_at(Game.player.global_position.x, Game.player.global_position.z) if Game.player else {}
+	var fam := {"dark": "Dark Fantasy", "astral": "Astral Fantasy", "light": "Light Fantasy", "space": "Space Fantasy", "adventure": "Adventure Fantasy", "ages": "The Ages"}
+	region_sub.text = fam.get(r.get("family", ""), "")
+	region_t = 5.5
 
 func _refresh_quest() -> void:
-	var t := ""
-	var shown := 0
+	var best := ""
 	for id in Game.quests:
-		if Game.quests[id] == "active" and shown < 3:
-			var q: Dictionary = Game.content.quests[id]
-			t += q.title + "\n"
-			shown += 1
-	quest_lbl.text = t
+		if Game.quests[id] == "active":
+			best = id
+			if id.begins_with("main"):
+				break
+	quest_box.visible = best != ""
+	if best != "":
+		var q: Dictionary = Game.content.quests[best]
+		quest_title.text = "  " + q.title
+		quest_desc.text = q.desc
+		quest_box.set_meta("q", best)
 
 func _refresh_stats() -> void:
 	hp_bar.max_value = Game.max_hp()
@@ -667,8 +564,9 @@ func _refresh_stats() -> void:
 	mana_bar.max_value = Game.max_mana()
 	xp_bar.max_value = Game.xp_needed()
 	xp_bar.value = Game.xp
-	level_lbl.text = "Lv %d" % Game.level
-	gold_lbl.text = "%d gold" % Game.gold
+	level_lbl.text = str(Game.level)
+	gold_lbl.text = str(Game.gold)
+	flask_lbl.text = "%d flasks" % int(Game.inventory.get("potion", 0))
 
 func boss_show(n: String, b: Boss) -> void:
 	boss_box.visible = true
@@ -684,14 +582,71 @@ func _process(dt: float) -> void:
 		mana_bar.value = Game.mana
 		stam_bar.max_value = Game.max_stamina()
 		stam_bar.value = Game.stamina
-		hp_bar.value = Game.hp
+		hp_bar.value = lerpf(hp_bar.value, Game.hp, 1.0 - exp(-dt * 10.0))
+		fps_lbl.visible = Game.show_fps
 		fps_lbl.text = "%d fps" % Engine.get_frames_per_second()
+		prompt_box.visible = prompt_lbl.text != ""
+		if quest_box.visible and Game.player and quest_box.has_meta("q"):
+			var t = Game.quest_target(quest_box.get_meta("q"))
+			quest_dist.text = "%d m away" % int(Game.player.global_position.distance_to(t)) if t != null else ""
+	if dialog.visible and dialog_text.visible_ratio < 1.0:
+		type_t += dt
+		var n := dialog_text.get_total_character_count()
+		dialog_text.visible_ratio = clampf(type_t * 55.0 / max(n, 1), 0.0, 1.0)
 	if region_t > 0.0:
 		region_t -= dt
-		var a := clampf(min(region_t, 5.0 - region_t), 0.0, 1.0)
-		region_lbl.add_theme_color_override("font_color", Color(1, 1, 1, a))
+		region_box.modulate.a = clampf(min(region_t, 5.5 - region_t) * 1.2, 0.0, 1.0)
 	if vision_t > 0.0:
 		vision_t -= dt
 		vision_card.modulate.a = clampf(vision_t, 0.0, 1.0)
 		if vision_t <= 0.0:
 			vision_card.visible = false
+
+## The strip at the top of the screen: bearings, waystones and the quest target.
+class Compass extends Control:
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(_d: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		var p = Game.player
+		if p == null:
+			return
+		var w := size.x
+		var mid := w * .5
+		draw_texture_rect(UITheme.tex("bar_back"), Rect2(0, 8, w, 30), false, Color(1, 1, 1, .9))
+		var heading: float = -p.cam_yaw
+		var f := UITheme.font("head_bold")
+		var span := PI * .55          # half the field shown on the strip
+		var to_x := func(bearing: float) -> float:
+			var rel := wrapf(bearing - heading, -PI, PI)
+			return mid + rel / span * mid
+		for k in 24:
+			var b := float(k) / 24.0 * TAU
+			var x: float = to_x.call(b)
+			if x < 8 or x > w - 8:
+				continue
+			var major := k % 6 == 0
+			var fade: float = 1.0 - absf(x - mid) / mid
+			if major:
+				var t: String = ["N", "E", "S", "W"][k / 6]
+				draw_string(f, Vector2(x - 7, 31), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(UITheme.GOLD.r, UITheme.GOLD.g, UITheme.GOLD.b, fade))
+			else:
+				draw_line(Vector2(x, 16 if k % 3 == 0 else 20), Vector2(x, 30), Color(.85, .8, .7, fade * .7), 1.5)
+		var pos: Vector3 = p.global_position
+		var mark := func(target: Vector3, icon: String, s: float):
+			var d := target - pos
+			var x: float = to_x.call(atan2(d.x, -d.z))
+			if x > 10 and x < w - 10:
+				draw_texture_rect(UITheme.tex(icon), Rect2(x - s * .5, 23 - s * .5, s, s), false)
+		for st in Game.main.populate.stones:
+			if Game.waystones.has(st.id) and st.pos.distance_to(pos) < 900.0:
+				mark.call(st.pos, "ic_waystone", 18.0)
+		var qb: PanelContainer = Game.main.ui.quest_box
+		if qb.visible and qb.has_meta("q"):
+			var t = Game.quest_target(qb.get_meta("q"))
+			if t != null:
+				mark.call(t, "ic_quest", 24.0)
+		draw_line(Vector2(mid, 4), Vector2(mid, 12), UITheme.GOLD, 2.0)
