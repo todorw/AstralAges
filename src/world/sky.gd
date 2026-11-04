@@ -19,6 +19,11 @@ var obj_tex := {}
 var env_timer := 0.0
 var sky_root: Node3D
 var blink_t := 0.0
+## Raw colour clips where filmic used to compress: bright daylight is scaled to fit.
+var light_scale := 1.0
+## Fog is far denser than the presets were authored for, so each place is a small lit world.
+## metres at which the fog has fully closed, eased toward the region's own distance (Evernight's fogFar)
+var fog_far := 0.0
 
 func _ready() -> void:
 	sky_root = Node3D.new()
@@ -60,8 +65,7 @@ func _ready() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 6.0
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.glow_enabled = true
 	env.glow_normalized = true
 	env.glow_bloom = 0.04
@@ -74,7 +78,10 @@ func _ready() -> void:
 	env.set_glow_level(4, 1.0)
 	env.set_glow_level(5, 0.8)
 	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	# depth fog: clear near the player, fully closed at the region's distance, like Evernight's linear fog
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_density = 1.0
+	env.fog_depth_curve = 1.0
 	env.fog_sky_affect = 0.0
 	env.fog_height = 60.0
 	env.adjustment_enabled = true
@@ -145,6 +152,11 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		sky_root.global_position = cam.global_position
+		var want: float = Game.region_at(cam.global_position.x, cam.global_position.z).fogFar
+		fog_far = want if fog_far <= 0.0 else lerpf(fog_far, want, 1.0 - exp(-delta * .8))
+		# daytime suns were authored for filmic; raw colour wants them gentler
+		var day: float = clampf((float(cur.get("sunEnergy", 1.0)) - 1.6) / 1.4, 0.0, 1.0)
+		light_scale = lerpf(1.0, .62, day)
 	if cur.is_empty():
 		return
 	var k := 1.0 - exp(-delta * 4.5 / FADE_TIME * 1.2)
@@ -177,13 +189,15 @@ func _apply(delta: float) -> void:
 	dome_mat.set_shader_parameter("sun_col", cur.sunColor)
 	dome_mat.set_shader_parameter("day", clampf((cur.sunEnergy - 1.5) * 0.7, 0.0, 1.0))
 	sun.light_color = _lin(cur.sunColor)
-	sun.light_energy = cur.sunEnergy
+	sun.light_energy = cur.sunEnergy * light_scale
 	sun.look_at_from_position(sd * 100.0, Vector3.ZERO, Vector3.UP if absf(sd.y) < 0.99 else Vector3.RIGHT)
 	# keep some neutral in the ambient so tinted regions still show the colour of things
 	env.ambient_light_color = _lin(cur.ambient).lerp(Color(.62, .62, .66), .24)
-	env.ambient_light_energy = cur.ambientEnergy * 1.25
+	env.ambient_light_energy = cur.ambientEnergy * 1.25 * light_scale
 	env.fog_light_color = _lin(cur.fogColor)
-	env.fog_density = cur.fogDensity
+	env.fog_depth_end = maxf(fog_far, 120.0)
+	env.fog_depth_begin = env.fog_depth_end * .15
+	dome_mat.set_shader_parameter("fog_col", cur.fogColor)
 	env.fog_height_density = cur.fogHeight
 	env.volumetric_fog_density = cur.volFog
 	env.volumetric_fog_albedo = _lin(cur.fogColor)

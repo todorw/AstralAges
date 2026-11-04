@@ -9,6 +9,7 @@ uniform float stars = 0.0; uniform vec3 nebula; uniform float nebula_amt = 0.0;
 uniform float streak = 0.0; uniform vec3 aurora; uniform float aurora_amt = 0.0;
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0); uniform vec3 sun_col = vec3(1.0);
 uniform float day = 0.0;
+uniform vec3 fog_col = vec3(0.1);
 global uniform float g_time;
 
 varying vec3 dir;
@@ -95,7 +96,7 @@ void fragment() {
 	float sd2 = max(dot(d, sun_dir), 0.0);
 	col += sun_col * (pow(sd2, 300.0) * 1.2 * day + pow(sd2, 18.0) * 0.16 + pow(sd2, 3.0) * 0.05) * (1.0 - cov * 0.5);
 
-	// below the horizon, blend to haze so distant sea meets the sky
-	col = mix(horizon, col, smoothstep(-0.03, 0.05, d.y));
+	// the bottom of the sky dissolves into the fog, so fogged hills meet it without a seam
+	col = mix(fog_col, col, smoothstep(-0.02, 0.22, d.y));
 	ALBEDO = col;
 }
