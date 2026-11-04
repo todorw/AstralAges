@@ -12,6 +12,9 @@ const HAND_PROPS := {
 	"reaper_black": {"handR": "staff"}, "knight_red_cape": {"handR": "sword"}, "black_regent": {"handR": "greatsword"},
 }
 
+## Characters that wear another model: the Reader of File_036 is the same hooded, horned knight as you.
+const ALIAS := {"knight_reader": "knight_hero"}
+
 static var scenes := {}
 static var mat_cache: ShaderMaterial
 static var prop_meshes := {}
@@ -20,6 +23,7 @@ var rig: Rig
 var skel: Skeleton3D
 var mesh: MeshInstance3D
 var mat: ShaderMaterial
+var overlay: ShaderMaterial
 var model := ""
 
 static func _base_mat() -> ShaderMaterial:
@@ -44,30 +48,46 @@ static func _prop(n: String) -> Mesh:
 
 static func _prop_mat(n: String) -> Material:
 	match n:
-		"prop_steel": return Mats.solid(Color(.82, .85, .92), .16, 1.0)
-		"prop_gold": return Mats.solid(Color(1, .72, .22), .28, 1.0)
+		"prop_steel": return Mats.get_mat("hero_blade")
+		"prop_gold": return Mats.get_mat("hero_gold")
+		"prop_eye": return Mats.glow(Color(.4, .7, 1), 4.0)
 		"prop_leather": return Mats.solid(Color(.2, .12, .08), .6)
 		"prop_wood": return Mats.solid(Color(.28, .18, .1), .7)
 		"prop_white": return Mats.solid(Color(.95, .95, .98), .4)
 		"prop_book": return Mats.solid(Color(.25, .1, .06), .6)
+		"prop_page": return Mats.glow(Color(1, .86, .5), 1.6)
 		"prop_orb": return Mats.glow(Color(.4, .6, 1), 3.0)
 	return Mats.solid(Color.WHITE)
 
 func setup(model_name: String, unique_mat := false) -> ActorVisual:
 	model = model_name
 	if not scenes.has(model):
-		scenes[model] = load("res://assets/models/chars/%s.glb" % model)
+		scenes[model] = load("res://assets/models/chars/%s.glb" % ALIAS.get(model, model))
 	var inst: Node = (scenes[model] as PackedScene).instantiate()
 	add_child(inst)
 	skel = inst.find_child("Skeleton3D", true, false)
 	mesh = _find_mesh(inst)
-	if unique_mat:
-		mat = _base_mat().duplicate()
-	else:
-		mat = _base_mat()
-	if mesh:
-		mesh.material_override = mat
+	var modelled := false
+	if mesh and mesh.mesh and mesh.mesh.get_surface_count() > 0:
+		var first := mesh.mesh.surface_get_material(0)
+		modelled = first != null and first.resource_name.begins_with("hero_")
+	if modelled:
+		# hard-surface models carry real materials per surface; flashes go on an overlay
+		var mm: Mesh = mesh.mesh
+		for i in mm.get_surface_count():
+			mesh.set_surface_override_material(i, Mats.get_mat(mm.surface_get_material(i).resource_name))
+		overlay = ShaderMaterial.new()
+		overlay.shader = load("res://shaders/flash_overlay.gdshader")
+		mesh.material_overlay = overlay
 		mesh.extra_cull_margin = 1.5
+	else:
+		if unique_mat:
+			mat = _base_mat().duplicate()
+		else:
+			mat = _base_mat()
+		if mesh:
+			mesh.material_override = mat
+			mesh.extra_cull_margin = 1.5
 	if skel:
 		rig = Rig.new(skel)
 	if HAND_PROPS.has(model) and skel:
@@ -75,6 +95,30 @@ func setup(model_name: String, unique_mat := false) -> ActorVisual:
 		for bone in hp:
 			attach_prop(bone, hp[bone])
 	return self
+
+## Swords rest point down, planted in front, for guards and kneelers.
+func point_props_down() -> void:
+	if skel == null:
+		return
+	for a in skel.get_children():
+		if a is BoneAttachment3D:
+			for mi in a.get_children():
+				if mi is MeshInstance3D:
+					mi.rotation_degrees.x += 180.0
+
+## Fades a dying character: sculpted ones dissolve, modelled ones sink into the ground.
+func fade_out(t: float) -> void:
+	if mat:
+		mat.set_shader_parameter("dissolve", t)
+	else:
+		position.y = -t * 2.2
+
+## Red hit flash, for sculpted and modelled characters alike.
+func flash(v: float) -> void:
+	if mat:
+		mat.set_shader_parameter("hit_flash", v)
+	elif overlay:
+		overlay.set_shader_parameter("flash", v)
 
 func attach_prop(bone: String, prop: String) -> MeshInstance3D:
 	var a := BoneAttachment3D.new()
@@ -85,7 +129,8 @@ func attach_prop(bone: String, prop: String) -> MeshInstance3D:
 	# hand rest pose points along the arm: blade comes out of the fist, perpendicular to the forearm
 	var sd := -1.0 if bone == "handR" else 1.0
 	mi.position = Vector3(sd * 0.06, -0.02, 0.02)
-	mi.rotation_degrees = Vector3(90, 0, 0)
+	# blade leaves the fist pointing forward and down, the way a sword hangs from a resting hand
+	mi.rotation_degrees = Vector3(90, -40.0 * sd * -1.0, 0) if prop.contains("sword") else Vector3(90, 0, 0)
 	if prop == "book":
 		mi.rotation_degrees = Vector3(0, 0, 0)
 	if prop == "lute":
