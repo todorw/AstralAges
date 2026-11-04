@@ -49,7 +49,7 @@ func _place(l: Dictionary) -> void:
 	add_child(n)
 	var r: float = kit.radius * sc
 	# big landmarks stay on the horizon, small ones fade with distance
-	var range_end: float = clampf(r * 40.0 + kit.height * 25.0, 500.0, 3400.0)
+	var range_end: float = clampf(r * 40.0 + kit.height * 25.0, 450.0, 1900.0)
 	for key in ["body", "deco"]:
 		if kit[key] == null:
 			continue
@@ -125,6 +125,19 @@ func _make_fx(it: Dictionary) -> Node3D:
 				o.light_energy = f.e
 				o.shadow_enabled = false
 				root.add_child(o)
+			"probe":
+				# interiors get their own ambient light instead of the sky outside
+				var pr := ReflectionProbe.new()
+				pr.position = Vector3(f.x, f.y, f.z)
+				pr.size = Vector3(f.w, f.h, f.d)
+				pr.interior = true
+				pr.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+				pr.ambient_color = Color(f.c)
+				pr.ambient_color_energy = f.e
+				pr.update_mode = ReflectionProbe.UPDATE_ONCE
+				pr.intensity = .6
+				pr.blend_distance = 1.5
+				root.add_child(pr)
 			"fire":
 				root.add_child(Effects.fire(Vector3(f.x, f.y, f.z), float(f.s), String(f.c)))
 			"smoke":
