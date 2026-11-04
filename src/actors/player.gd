@@ -2,9 +2,9 @@ class_name Player
 extends CharacterBody3D
 ## The hero: third person controller with full platforming moves and sword and sorcery combat.
 
-const WALK := 5.2
-const RUN := 8.6
-const SPRINT := 12.5
+const WALK := 2.4
+const RUN := 5.6
+const SPRINT := 8.2
 const HORSE_SPEED := 19.0
 const ACCEL := 46.0
 const AIR_ACCEL := 22.0
@@ -56,6 +56,11 @@ var shake := 0.0
 var fov_kick := 0.0
 var sprinting := false
 var launched := false
+var attack_dur := 0.5
+var attack_fire := 0.2
+var attack_kind := 0
+var pivot_s := Vector3.INF
+var col_dist := 5.2
 
 func _ready() -> void:
 	collision_layer = 2
@@ -72,12 +77,15 @@ func _ready() -> void:
 	add_child(col)
 	visual = ActorVisual.new().setup("knight_hero", true)
 	add_child(visual)
+	visual.rig.carry_right = true
 	camera = Camera3D.new()
 	camera.far = 16000.0
 	camera.near = 0.12
 	camera.fov = 66.0
 	camera.top_level = true
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(camera)
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	camera.current = true
 	Game.player = self
 
@@ -90,7 +98,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		cam_yaw -= e.relative.x * 0.0026 * Game.mouse_sens
-		cam_pitch = clampf(cam_pitch - e.relative.y * 0.0022 * Game.mouse_sens, -1.3, 1.05)
+		cam_pitch = clampf(cam_pitch - e.relative.y * 0.0022 * Game.mouse_sens * (-1.0 if Game.invert_y else 1.0), -1.3, 1.05)
 	if e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			cam_target_dist = max(2.4, cam_target_dist - 0.5)
@@ -157,12 +165,13 @@ func _physics_process(dt: float) -> void:
 		dash_t -= dt
 		velocity.y = 0.0
 	else:
-		var accel := ACCEL if on_floor else AIR_ACCEL
 		var hv := Vector3(velocity.x, 0, velocity.z)
-		var target := wish * speed
 		if attack_t > 0.0 and on_floor:
-			target *= 0.2
-		hv = hv.move_toward(target, accel * dt)
+			# carry the lunge into the blow, then plant the feet
+			hv -= hv * (1.0 - exp(-dt * 9.0))
+		else:
+			# eased rather than linear: the knight leans into a start and settles into a stop
+			hv = hv.lerp(wish * speed, 1.0 - exp(-dt * (13.0 if on_floor else 6.0)))
 		velocity.x = hv.x
 		velocity.z = hv.z
 
@@ -225,10 +234,11 @@ func _physics_process(dt: float) -> void:
 	# facing
 	var hv2 := Vector2(velocity.x, velocity.z)
 	var moving := hv2.length() > 0.6
-	if blocking or attack_t > 0.0:
+	if blocking:
 		body_yaw = lerp_angle(body_yaw, cam_yaw + PI, 1.0 - exp(-dt * 16.0))
 	elif moving:
 		body_yaw = lerp_angle(body_yaw, atan2(hv2.x, hv2.y), 1.0 - exp(-dt * 12.0))
+	visual.rig.turn = wrapf(body_yaw - visual.rotation.y, -PI, PI) / maxf(dt, .001)
 	visual.rotation.y = body_yaw
 	_animate(dt, hv2.length(), on_floor)
 	if on_floor and hv2.length() > 1.0:
@@ -318,21 +328,41 @@ func _attack() -> void:
 	var n := combo if combo_window > 0.0 else 0
 	var clip: String = ["attack1", "attack2", "attack3"][n]
 	visual.rig.play(clip)
-	attack_t = 0.42 if n < 2 else 0.6
+	attack_dur = [0.5, 0.5, 0.68][n]
+	attack_fire = [0.2, 0.19, 0.31][n]
+	attack_t = attack_dur
 	attack_hit = false
+	attack_kind = n
 	combo = (n + 1) % 3
-	combo_window = 0.85
-	Audio.sfx("swing")
+	combo_window = 0.9
+	# swing toward where the camera looks, or at the nearest foe in front, and step into it
+	body_yaw = cam_yaw + PI
+	var look := Basis(Vector3.UP, body_yaw) * Vector3.BACK
+	var best := 5.5
+	for e in Game.enemies:
+		if not is_instance_valid(e) or e.get("dead") == true:
+			continue
+		var to: Vector3 = e.global_position - global_position
+		to.y = 0.0
+		var d: float = to.length() - float(e.get("hit_radius"))
+		if d < best and d > -10.0 and look.dot(to.normalized()) > 0.25:
+			best = d
+			body_yaw = atan2(to.x, to.z)
+	var fwd := Basis(Vector3.UP, body_yaw) * Vector3.BACK
+	if is_on_floor():
+		velocity.x = fwd.x * (4.4 if n == 2 else 3.2)
+		velocity.z = fwd.z * (4.4 if n == 2 else 3.2)
+	Audio.sfx("swing", 0.85 if n == 2 else 1.0)
 
 func _attack_tick(dt: float) -> void:
 	if attack_t <= 0.0:
 		return
 	attack_t -= dt
-	var is_big := combo == 0
-	var when := 0.26 if is_big else 0.2
-	if not attack_hit and attack_t < when:
+	var is_big := attack_kind == 2
+	if not attack_hit and attack_dur - attack_t >= attack_fire:
 		attack_hit = true
 		var fwd := Basis(Vector3.UP, body_yaw) * Vector3.BACK
+		get_parent().add_child(Effects.slash(global_position + Vector3.UP * (0.9 if is_big else 1.15) + fwd * .55, body_yaw, attack_kind))
 		var dmg: float = Game.attack_power() * (1.8 if is_big else 1.0)
 		var hit := false
 		for e in Game.enemies:
@@ -344,11 +374,12 @@ func _attack_tick(dt: float) -> void:
 				continue
 			to.y = 0
 			if to.length() < reach and fwd.dot(to.normalized()) > 0.15:
-				e.take_damage(dmg * randf_range(.92, 1.1), global_position)
+				e.take_damage(dmg * randf_range(.92, 1.1), global_position, 5.5 if is_big else 2.8)
 				hit = true
 		if hit:
 			Audio.sfx("hit")
-			shake = max(shake, 0.1)
+			shake = max(shake, 0.16 if is_big else 0.08)
+			Game.hitstop(0.07 if is_big else 0.045)
 
 func _bolt() -> void:
 	if Game.mana < 12.0 or roll_t > 0.0:
@@ -456,9 +487,8 @@ func hurt(dmg: float, from: Vector3) -> void:
 	velocity += back.normalized() * 6.0 + Vector3.UP * 3.0
 	if visual.rig.clip == "":
 		visual.rig.play("hit")
-	if visual.mat:
-		visual.mat.set_shader_parameter("hit_flash", 1.0)
-		get_tree().create_timer(.12).timeout.connect(func(): if is_instance_valid(visual): visual.mat.set_shader_parameter("hit_flash", 0.0))
+	visual.flash(1.0)
+	get_tree().create_timer(.12).timeout.connect(func(): if is_instance_valid(visual): visual.flash(0.0))
 	if Game.hp <= 0.0:
 		_die()
 
@@ -471,6 +501,8 @@ func _die() -> void:
 func revive(at: Vector3) -> void:
 	dead = false
 	global_position = at
+	reset_physics_interpolation()
+	pivot_s = Vector3.INF
 	velocity = Vector3.ZERO
 	Game.hp = Game.max_hp()
 	Game.mana = Game.max_mana()
@@ -498,25 +530,36 @@ func _process(dt: float) -> void:
 			get_parent().add_child(Effects.burst(global_position + Vector3.UP * .8, Color(.6, .8, 1), 3))
 
 func _update_camera(dt: float) -> void:
-	var pivot := global_position + Vector3.UP * 1.55
-	var dir := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch) * Vector3.BACK
+	# follow the interpolated body so the view glides between physics steps
+	var body := get_global_transform_interpolated().origin + Vector3.UP * 1.55
+	if pivot_s == Vector3.INF or pivot_s.distance_to(body) > 12.0:
+		pivot_s = body
+	var kh := 1.0 - exp(-dt * 14.0)
+	var kv := 1.0 - exp(-dt * (6.0 if is_on_floor() else 10.0))
+	pivot_s = Vector3(lerpf(pivot_s.x, body.x, kh), lerpf(pivot_s.y, body.y, kv), lerpf(pivot_s.z, body.z, kh))
+	var basis := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch)
+	var dir := basis * Vector3.BACK
+	var right := basis * Vector3.RIGHT
+	# a little over the right shoulder, so the knight never blocks what you are walking into
+	var pivot := pivot_s + right * .38 * clampf(cam_dist / 5.0, .4, 1.0)
 	cam_dist = lerpf(cam_dist, cam_target_dist, 1.0 - exp(-dt * 8.0))
-	var want := pivot + dir * cam_dist
 	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(pivot, want, 1)
+	var q := PhysicsRayQueryParameters3D.create(pivot, pivot + dir * (cam_dist + .3), 1)
 	q.exclude = [get_rid()]
 	var hit := space.intersect_ray(q)
-	var pos := want
+	var allowed := cam_dist
 	if not hit.is_empty():
-		pos = hit.position + dir * -0.25
-		pos = pivot.lerp(pos, 0.97)
+		allowed = max(.6, pivot.distance_to(hit.position) - .3)
+	# pull in at once when something blocks, ease back out when it clears
+	col_dist = allowed if allowed < col_dist else lerpf(col_dist, allowed, 1.0 - exp(-dt * 3.5))
+	var pos := pivot + dir * col_dist
 	var gy := Game.height_at(pos.x, pos.z) + .35
 	pos.y = max(pos.y, gy)
 	shake = max(0.0, shake - dt * .9)
 	if shake > 0.0:
 		pos += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * .4
 	camera.global_position = pos
-	camera.look_at(pivot + Vector3.UP * .1, Vector3.UP)
+	camera.look_at(pivot + Vector3.UP * .1 + dir * -.01, Vector3.UP)
 	fov_kick = max(0.0, fov_kick - dt * 26.0)
 	var spd := Vector2(velocity.x, velocity.z).length()
-	camera.fov = lerpf(camera.fov, 66.0 + clampf(spd - 9.0, 0.0, 12.0) * .7 + fov_kick, 1.0 - exp(-dt * 6.0))
+	camera.fov = lerpf(camera.fov, Game.fov + clampf(spd - 9.0, 0.0, 12.0) * .7 + fov_kick, 1.0 - exp(-dt * 6.0))
