@@ -46,15 +46,19 @@ static var POSES := {
 
 ## Timed clips: [time, pose] keys.
 static var CLIPS := {
-	"attack1": {"len": .42, "keys": [[0.0, _p({"armR": Vector3(-140, 40, 60), "foreR": Vector3(0, 50, 0), "spine": Vector3(0, 30, 0), "chest": Vector3(0, 20, 0)})],
-		[.2, _p({"armR": Vector3(-30, -80, 40), "foreR": Vector3(0, 20, 0), "spine": Vector3(8, -30, 0), "chest": Vector3(0, -25, 0)})],
-		[.42, _p({"armR": Vector3(-20, -50, 60), "foreR": Vector3(0, 40, 0)})]]},
-	"attack2": {"len": .42, "keys": [[0.0, _p({"armR": Vector3(-60, -90, 30), "foreR": Vector3(0, 40, 0), "spine": Vector3(0, -32, 0), "chest": Vector3(0, -20, 0)})],
-		[.2, _p({"armR": Vector3(-50, 70, 30), "foreR": Vector3(0, 12, 0), "spine": Vector3(0, 34, 0), "chest": Vector3(0, 22, 0)})],
-		[.42, _p({"armR": Vector3(-30, 30, 60), "foreR": Vector3(0, 40, 0)})]]},
-	"attack3": {"len": .6, "keys": [[0.0, _p({"armR": Vector3(-175, 0, 20), "armL": Vector3(-170, 0, -20), "foreR": Vector3(0, 30, 0), "foreL": Vector3(0, -30, 0), "spine": Vector3(-20, 0, 0), "hip": .06})],
-		[.3, _p({"armR": Vector3(-40, 0, 20), "armL": Vector3(-40, 0, -20), "spine": Vector3(32, 0, 0), "hip": -.2, "foreR": Vector3(0, 8, 0), "foreL": Vector3(0, -8, 0), "thighL": Vector3(-50, 0, 0), "shinL": Vector3(60, 0, 0), "thighR": Vector3(24, 0, 0), "shinR": Vector3(24, 0, 0)})],
-		[.6, _p({"armR": Vector3(-30, 0, 50), "foreR": Vector3(0, 40, 0)})]]},
+	"attack1": {"len": .5, "keys": [[0.0, _p({"armR": Vector3(-120, 30, 60), "foreR": Vector3(0, 50, 0), "spine": Vector3(0, 22, 0), "chest": Vector3(0, 16, 0), "hips": Vector3(0, 10, 0)})],
+		[.13, _p({"armR": Vector3(-145, 45, 60), "foreR": Vector3(0, 60, 0), "spine": Vector3(-4, 34, 0), "chest": Vector3(0, 24, 0), "hips": Vector3(0, 16, 0), "thighR": Vector3(14, 0, 0), "thighL": Vector3(-18, 0, 0), "shinL": Vector3(14, 0, 0), "hip": -.04})],
+		[.22, _p({"armR": Vector3(-30, -85, 40), "foreR": Vector3(0, 18, 0), "spine": Vector3(10, -34, 0), "chest": Vector3(0, -28, 0), "hips": Vector3(0, -14, 0), "thighR": Vector3(-20, 0, 0), "thighL": Vector3(16, 0, 0), "shinR": Vector3(18, 0, 0), "hip": -.1})],
+		[.5, _p({"armR": Vector3(-25, -45, 62), "foreR": Vector3(0, 40, 0), "spine": Vector3(4, -8, 0)})]]},
+	"attack2": {"len": .5, "keys": [[0.0, _p({"armR": Vector3(-50, -80, 30), "foreR": Vector3(0, 35, 0), "spine": Vector3(0, -26, 0), "chest": Vector3(0, -16, 0), "hips": Vector3(0, -10, 0)})],
+		[.12, _p({"armR": Vector3(-60, -100, 28), "foreR": Vector3(0, 45, 0), "spine": Vector3(-4, -36, 0), "chest": Vector3(0, -24, 0), "hips": Vector3(0, -16, 0), "hip": -.04})],
+		[.21, _p({"armR": Vector3(-55, 75, 30), "foreR": Vector3(0, 10, 0), "spine": Vector3(10, 36, 0), "chest": Vector3(0, 26, 0), "hips": Vector3(0, 14, 0), "thighL": Vector3(-22, 0, 0), "shinL": Vector3(18, 0, 0), "thighR": Vector3(14, 0, 0), "hip": -.1})],
+		[.5, _p({"armR": Vector3(-30, 30, 60), "foreR": Vector3(0, 40, 0), "spine": Vector3(4, 8, 0)})]]},
+	"attack3": {"len": .68, "keys": [[0.0, _p({"armR": Vector3(-150, 0, 30), "armL": Vector3(-140, 0, -30), "foreR": Vector3(0, 40, 0), "foreL": Vector3(0, -40, 0), "spine": Vector3(-10, 0, 0)})],
+		[.2, _p({"armR": Vector3(-178, 0, 18), "armL": Vector3(-172, 0, -18), "foreR": Vector3(0, 30, 0), "foreL": Vector3(0, -30, 0), "spine": Vector3(-24, 0, 0), "head": Vector3(-10, 0, 0), "hip": .07})],
+		[.32, _p({"armR": Vector3(-40, 0, 20), "armL": Vector3(-40, 0, -20), "spine": Vector3(34, 0, 0), "hip": -.24, "foreR": Vector3(0, 8, 0), "foreL": Vector3(0, -8, 0), "thighL": Vector3(-55, 0, 0), "shinL": Vector3(65, 0, 0), "thighR": Vector3(26, 0, 0), "shinR": Vector3(26, 0, 0)})],
+		[.46, _p({"armR": Vector3(-38, 0, 22), "armL": Vector3(-38, 0, -22), "spine": Vector3(30, 0, 0), "hip": -.22, "thighL": Vector3(-50, 0, 0), "shinL": Vector3(60, 0, 0), "thighR": Vector3(22, 0, 0), "shinR": Vector3(22, 0, 0)})],
+		[.68, _p({"armR": Vector3(-30, 0, 50), "foreR": Vector3(0, 40, 0)})]]},
 	"block": {"len": .3, "hold": true, "keys": [[0.0, _p({"armL": Vector3(-70, 30, -30), "foreL": Vector3(0, -80, 0), "armR": Vector3(-40, -30, 50), "foreR": Vector3(0, 90, 0), "hip": -.08, "spine": Vector3(10, 0, 0)})]]},
 	"cast_bolt": {"len": .5, "keys": [[0.0, _p({"armL": Vector3(-70, 0, -30), "foreL": Vector3(0, -40, 0)})], [.15, _p({"armL": Vector3(-95, 0, -5), "foreL": Vector3(0, -5, 0), "spine": Vector3(0, -24, 0)})], [.5, _p({"armL": Vector3(-30, 0, -60)})]]},
 	"hit": {"len": .3, "keys": [[0.0, _p({"spine": Vector3(-16, 0, 0), "chest": Vector3(-10, 0, 0), "head": Vector3(-16, 0, 0)})], [.3, _p({})]]},
@@ -78,9 +82,14 @@ var hip_y := 0.0
 var rate := 13.0
 var t := 0.0
 var look_yaw := 0.0
-var cape_v := 0.0
+var cape_a := Vector3.ZERO      # swing of cape1..3 in degrees, positive is back
+var cape_w := Vector3.ZERO      # and how fast each is swinging
+var cape_s := 0.0               # sideways sway, degrees
+var cape_sw := 0.0
+var turn := 0.0                 # body yaw rate in rad/s, set by the owner: the cape swings out of turns
 var lean := 0.0
-var carry_right := false      # keep the sword arm posed while running
+var carry_right := false      # a weapon in the right hand: that arm swings less
+var arm_swing := 1.0
 
 func _init(s: Skeleton3D) -> void:
 	skel = s
@@ -112,29 +121,55 @@ func _sample_clip(dt: float) -> Dictionary:
 			clip = ""
 			clip_done = true
 			return {}
+	# blend between the keys either side of now, eased, so a swing accelerates into the blow
 	var keys: Array = c["keys"]
 	var a: Array = keys[0]
+	var b: Array = keys[0]
 	for k in keys:
 		if k[0] <= clip_t:
 			a = k
-	return a[1]
+			b = k
+		elif b == a:
+			b = k
+	if b == a:
+		return a[1]
+	var u := clampf((clip_t - float(a[0])) / max(float(b[0]) - float(a[0]), .001), 0.0, 1.0)
+	u = u * u * (3.0 - 2.0 * u)
+	var out := {}
+	var pa: Dictionary = a[1]
+	var pb: Dictionary = b[1]
+	for key in pa.keys() + pb.keys():
+		if out.has(key):
+			continue
+		if key == "hip":
+			out[key] = lerpf(float(pa.get(key, 0.0)), float(pb.get(key, 0.0)), u)
+		else:
+			out[key] = (pa.get(key, Vector3.ZERO) as Vector3).lerp(pb.get(key, Vector3.ZERO), u)
+	return out
 
+## Walk and run. The cycle advances with distance covered, never with time, so feet stay planted
+## at any speed. Hips twist with the stride, the chest counter-rotates, the body leans into a run.
 func _locomotion(dt: float) -> Dictionary:
-	var run: float = clampf(speed / 8.0, 0.0, 1.3)
-	phase += dt * (3.0 + speed * 1.45)
+	var run: float = clampf((speed - 2.2) / 3.4, 0.0, 1.0)
+	var stride: float = lerpf(1.45, 2.35, run)          # metres per full cycle, two steps
+	phase += dt * speed / stride * TAU
 	var s := sin(phase)
 	var c := cos(phase)
-	var sw: float = 16.0 + run * 40.0
-	var kn: float = 22.0 + run * 62.0
-	var bob: float = abs(c) * (0.02 + run * 0.05)
+	var A: float = lerpf(26.0, 46.0, run)               # thigh swing
+	var K: float = lerpf(50.0, 92.0, run)               # knee fold on the leg swinging through
+	var lift_l: float = max(0.0, c)
+	var lift_r: float = max(0.0, -c)
+	var lean: float = lerpf(3.0, 13.0, run)
+	var arm: float = lerpf(14.0, 40.0, run) * arm_swing
 	var p := {
-		"armL": Vector3(s * (10.0 + run * 40.0), 0, -80 + run * 10.0), "armR": Vector3(-s * (10.0 + run * 40.0), 0, 80 - run * 10.0),
-		"foreL": Vector3(0, -18 - run * 62.0, 0), "foreR": Vector3(0, 18 + run * 62.0, 0),
-		"thighL": Vector3(-s * sw - run * 8.0, 0, 0), "thighR": Vector3(s * sw - run * 8.0, 0, 0),
-		"shinL": Vector3(max(0.0, s) * kn + run * 12.0, 0, 0), "shinR": Vector3(max(0.0, -s) * kn + run * 12.0, 0, 0),
-		"footL": Vector3(-max(0.0, s) * 20.0, 0, 0), "footR": Vector3(-max(0.0, -s) * 20.0, 0, 0),
-		"spine": Vector3(run * 12.0, s * 6.0 * run, 0), "chest": Vector3(run * 4.0, -s * 9.0 * run, 0), "head": Vector3(-run * 8.0, 0, 0),
-		"hip": -bob,
+		"thighL": Vector3(-A * s - 3.0, 0, 0), "thighR": Vector3(A * s - 3.0, 0, 0),
+		"shinL": Vector3(6.0 + K * lift_l * lift_l, 0, 0), "shinR": Vector3(6.0 + K * lift_r * lift_r, 0, 0),
+		"footL": Vector3(-14.0 * max(0.0, -s) + 8.0 * lift_l, 0, 0), "footR": Vector3(-14.0 * max(0.0, s) + 8.0 * lift_r, 0, 0),
+		"hips": Vector3(0, A * .2 * s, 2.0 * c),
+		"spine": Vector3(lean, -A * .14 * s, -1.6 * c), "chest": Vector3(lean * .25, -A * .2 * s, 0), "head": Vector3(-lean * .7, A * .1 * s, 0),
+		"armL": Vector3(arm * s, 0, -78 + run * 8.0), "armR": Vector3(-arm * s * (.45 if carry_right else 1.0), 0, 78 - run * 8.0),
+		"foreL": Vector3(0, -16 - run * 58.0 - 10.0 * max(0.0, s), 0), "foreR": Vector3(0, 16 + run * 58.0 + 10.0 * max(0.0, -s), 0),
+		"hip": -lerpf(.025, .06, run) * s * s - run * .03,
 	}
 	return p
 
@@ -210,7 +245,7 @@ func update(dt: float) -> void:
 			pose = _locomotion(dt)
 		else:
 			pose = _ambient(POSES.get(pose_name, POSES.idle), pose_name, t)
-	var k := 1.0 - exp(-dt * rate)
+	var k := 1.0 - exp(-dt * (32.0 if clip != "" else rate))
 	for b in idx:
 		var target: Vector3 = pose.get(b, Vector3.ZERO)
 		var q := _q(target)
@@ -222,9 +257,57 @@ func update(dt: float) -> void:
 		hip_y = lerpf(hip_y, float(pose.get("hip", 0.0)), k)
 		skel.set_bone_pose_position(idx.hips, rest_hip + Vector3(0, hip_y, 0))
 	if idx.has("cape1"):
-		# cape lags behind movement
-		cape_v = lerpf(cape_v, clampf(speed * 7.0, 0.0, 70.0) + (30.0 if air == 2 else 0.0), k * 0.4)
-		var w := sin(t * 2.2) * (4.0 + speed)
-		skel.set_bone_pose_rotation(idx.cape1, _q(Vector3(-cape_v * .5 - w * .5, 0, 0)))
-		skel.set_bone_pose_rotation(idx.cape2, _q(Vector3(-cape_v * .3 + w, 0, sin(t * 1.3) * 3)))
-		skel.set_bone_pose_rotation(idx.cape3, _q(Vector3(-cape_v * .2 + w * 1.2, 0, sin(t * 1.7) * 4)))
+		_cape(dt)
+
+## The cloak: three bones on springs. Positive X swings a hanging bone back, away from the body.
+## It streams back with speed, flies up when falling, swings out of turns and settles when he stops,
+## and never swings further forward than the legs allow.
+func _cape(dt: float) -> void:
+	var drag: float = clampf(speed * 4.6, 0.0, 44.0) + (34.0 if air == 2 else (-4.0 if air == 1 else 0.0))
+	var want := Vector3(drag * .5, drag * .32, drag * .26)
+	for i in 3:
+		# slightly underdamped: the cloth trails, overshoots a touch and settles
+		var stiff: float = [60.0, 85.0, 110.0][i]
+		var acc: float = (want[i] - cape_a[i]) * stiff - cape_w[i] * 2.0 * sqrt(stiff) * .55
+		cape_w[i] += acc * dt
+		cape_a[i] += cape_w[i] * dt
+	for i in [1, 2]:
+		if cape_a[i] < -3.0:
+			cape_a[i] = -3.0
+			cape_w[i] = maxf(cape_w[i], 0.0)
+	var side_want := clampf(turn * 8.0, -18.0, 18.0)
+	cape_sw += ((side_want - cape_s) * 40.0 - cape_sw * 7.0) * dt
+	cape_s += cape_sw * dt
+	# a ripple travelling down the cloth, livelier at speed
+	var amp := 2.0 + speed * .7
+	var a1: float = cape_a.x + sin(t * 2.4) * amp * .3
+	var floor1 := _cape_floor()
+	if a1 < floor1:
+		a1 = floor1
+		cape_a.x = maxf(cape_a.x, floor1)
+		cape_w.x = maxf(cape_w.x, 0.0)
+	skel.set_bone_pose_rotation(idx.cape1, _q(Vector3(a1, 0, cape_s * .5)))
+	skel.set_bone_pose_rotation(idx.cape2, _q(Vector3(cape_a.y + sin(t * 2.4 - 1.1) * amp, 0, cape_s * .3 + sin(t * 1.3) * 2.0)))
+	skel.set_bone_pose_rotation(idx.cape3, _q(Vector3(cape_a.z + sin(t * 2.4 - 2.2) * amp * 1.3, 0, cape_s * .2 + sin(t * 1.7) * 3.0)))
+
+## The least back-swing (degrees) cape1 needs for the cloth to pass behind both legs as they are
+## posed right now: knees and ankles in the side plane of the hips, padded for the armour.
+func _cape_floor() -> float:
+	if not idx.has("thighL"):
+		return -90.0
+	# leaning the torso forward carries the cape's anchor forward but tips the cloth back
+	var lean: float = (cur.spine as Quaternion).get_euler().x + (cur.chest as Quaternion).get_euler().x
+	var pivot := Vector2(1.12 + .34 * cos(lean) + .14 * sin(lean), .34 * sin(lean) - .14 * cos(lean))
+	var need := -PI
+	for sd in ["L", "R"]:
+		var a: float = (cur["thigh" + sd] as Quaternion).get_euler().x
+		var kf: float = (cur["shin" + sd] as Quaternion).get_euler().x
+		var knee := Vector2(.95 - .43 * cos(a), -.43 * sin(a))
+		var ankle := knee + Vector2(-.43 * cos(a + kf), -.43 * sin(a + kf))
+		for q: Vector2 in [knee, (knee + ankle) * .5, ankle]:
+			var dy := pivot.x - q.x
+			if dy < .1 or dy > 1.3:
+				continue
+			need = maxf(need, atan2(pivot.y - q.y + .13, dy))
+	# the cloth already hangs about 8 degrees back from its anchor
+	return rad_to_deg(need - lean) - 8.0
