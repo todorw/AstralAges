@@ -310,24 +310,13 @@ const CHAIN = M.chain('#6a6a74');
 
 export const CAST = {
   // the hero. Dark steel, moon-blue cape.
-  knight_hero: () => knight({ voxel: .019, armor: M.metal('#3a4258', .26), dark: M.metal('#141824', .3), cape: M.velvet('#1c2c8c'), helm: 'visor', plume: M.cloth('#2040c0'), capeW: .25 }),
   knight_reader: () => knight({ armor: NAVY, dark: BLACK, helm: 'crest', skirt: M.velvet('#1a1aa8'), skirtTo: .1 }),
-  knight_black: () => knight({ armor: BLACK, dark: M.metal('#2a2a34', .3), helm: 'visor', under: CHAIN, skirt: M.cloth('#141418'), skirtTo: .42 }),
-  knight_silver: () => knight({ armor: STEEL, dark: M.metal('#707888', .3), helm: 'visor', skirt: M.cloth('#7a1018'), skirtTo: .5 }),
-  knight_spiked: () => knight({ armor: M.metal('#2038b0', .18), dark: M.metal('#101840', .24), helm: 'spiked', spikes: true, pauldron: .16, skirt: M.chain('#3a4aa0'), skirtTo: .36 }),
   knight_bat: () => knight({ armor: M.metal('#0a0a0e', .1, P.plain), dark: M.metal('#101014', .12), helm: 'bat', cape: M.velvet('#0a0a10'), capeW: .3 }),
-  knight_dark: () => knight({ armor: M.metal('#3a4438', .32), dark: M.metal('#1a1e1a', .36), helm: 'great', cape: M.leather('#141210'), capeW: .3 }),
   knight_fallen: () => knight({ armor: M.metal('#3a3048', .3), dark: M.metal('#20202a', .3), helm: 'none', under: M.cloth('#4a0e28'), skirt: M.cloth('#5a0e28'), skirtTo: .3, extra: (s) => { faceHuman(s, M.skin('#d0b0a0')); hair(s, M.cloth('#d8e0f0'), 'short'); } }),
-  knight_white: () => knight({ armor: WHITE_GOLD, dark: GOLD, helm: 'hooded', hoodCloth: M.cloth('#e8e4dc'), skirt: M.cloth('#e0dcd0'), skirtTo: .05, cape: M.cloth('#e8e4dc') }),
-  knight_gold: () => knight({ armor: GOLD, dark: DGOLD, helm: 'visor', under: M.chain('#a08848'), cape: M.cloth('#6a7a60') }),
-  knight_pink: () => knight({ armor: ROSE, dark: M.metal('#f0d8e0', .1), helm: 'visor', plume: M.cloth('#ffd0e0'), cape: M.cloth('#f0b8c8'), capeW: .3 }),
-  knight_bluecape: () => knight({ armor: M.metal('#585c60', .24), dark: M.metal('#2c2e30', .3), helm: 'visor', cape: M.cloth('#1848c0'), capeW: .34, extra: (s) => hair(s, M.cloth('#d8c070'), 'long') }),
   knight_thorn: () => knight({ armor: M.metal('#141410', .4), dark: M.metal('#20201a', .5), helm: 'thorn', skirt: M.cloth('#0c0c0c'), skirtTo: .1, voxel: .022 }),
   knight_titan: () => knight({ armor: M.metal('#2a2420', .1), dark: GOLD, helm: 'slit', skirt: M.glitter('#c8c0b0'), skirtTo: .05, pauldron: .17, extra: (s) => s.ell('chest', [0, 1.34, 0], [.27, .24, .19], M.glitter('#c8c0b0')) }),
-  knight_sentinel: () => knight({ armor: M.metal('#c8c8d0', .12), dark: M.metal('#e8e0c8', .16), helm: 'winged', cape: M.cloth('#e8e0d0'), capeW: .32 }),
   knight_angel: () => knight({ armor: M.metal('#a89870', .24), dark: GOLD, helm: 'great', skirt: M.glitter('#2860b0'), skirtTo: .02, extra: (s) => { sleeves(s, M.glitter('#2860b0'), .15); s.ell('chest', [0, 1.34, 0], [.24, .21, .16], M.glitter('#2860b0')); wings(s, M.cloth('#c8b890')); } }),
   knight_cross: () => knight({ armor: M.metal('#201408', .36), dark: M.metal('#3a2410', .3), helm: 'cross', spikes: true, pauldron: .17, skirt: M.velvet('#20104a'), skirtTo: .08, voxel: .022, extra: (s) => { s.box('chest', [0, 1.34, .18], [.012, .12, .01], M.glow('#ffe080'), { rigid: true, blend: 0 }); s.box('chest', [0, 1.38, .18], [.08, .012, .01], M.glow('#ffe080'), { rigid: true, blend: 0 }); } }),
-  knight_red_cape: () => knight({ armor: M.metal('#544a40', .3), dark: M.metal('#2a241e', .3), helm: 'visor', cape: M.velvet('#7a1018'), capeW: .3 }),
   knight_kneel_brown: () => knight({ armor: M.metal('#6a5238', .3), dark: M.metal('#3a2c1c', .34), helm: 'none', cape: M.leather('#3a2a18'), extra: (s) => { faceHuman(s, M.skin('#c09070')); hair(s, M.cloth('#4a3020'), 'short'); } }),
 
   wizard_blue: () => robed({ robe: M.velvet('#182c88'), hat: M.velvet('#141e68'), hatBrim: .34, hatH: .7, beard: M.cloth('#7090ff'), beardL: .42, sleeve: .17 }),
@@ -476,7 +465,25 @@ const BONES = { pumpkin: PUMPKIN, wyvern: WYRM, starwyrm: WYRM, eyeball: [hb('ro
 // ---- hand props ----
 function props() {
   const out = {};
-  const blade = (L, w) => { const m = new Mesh('p'); m.box('prop_steel', 0, .2, 0, w, L, .018, { top: false }); m.pyramid('prop_steel', 0, .2 + L, 0, w, .018, w * 1.6); m.box('prop_gold', 0, .15, 0, w * 3.6, .05, .05); m.cyl('prop_leather', 0, -.04, 0, .018, .016, .2, 6); m.sphere('prop_gold', 0, -.07, 0, .03, 6); return m; };
+  // longsword: diamond section blade with a ridge, curved quillons, wrapped grip, wheel pommel
+  const blade = (L, w) => {
+    const m = new Mesh('p');
+    m.push().translate(0, .2, 0).scale(1, 1, .16);
+    m.lathe('prop_steel', 0, 0, 0, [[w * .5, 0], [w * .48, L * .55], [w * .38, L * .86], [w * .04, L], [.001, L + .01]], 4, { start: 0 });
+    m.pop();
+    m.push().translate(0, .2, 0).scale(1, 1, .5);
+    m.cyl('prop_steel', 0, 0, 0, w * .12, w * .06, L * .7, 4);
+    m.pop();
+    const q = [];
+    for (let i = 0; i <= 10; i++) { const t = i / 10 * 2 - 1; q.push({ p: [t * w * 2.2, .17 + t * t * .03, t * t * .015], r: .013 - Math.abs(t) * .004 }); }
+    m.tube('prop_gold', q, 6);
+    m.sphere('prop_gold', 0, .17, 0, .022, 8);
+    for (const e of [-1, 1]) m.sphere('prop_gold', e * w * 2.2, .2, .015, .017, 6);
+    for (let i = 0; i < 7; i++) m.cyl('prop_leather', 0, -.06 + i * .03, 0, .018, .02, .026, 8);
+    m.push().translate(0, -.1, 0).rotX(90); m.cyl('prop_gold', 0, -.012, 0, .034, .034, .024, 12); m.pop();
+    m.sphere('prop_eye', 0, -.1, .014, .01, 6);
+    return m;
+  };
   out.sword = blade(.95, .06); out.greatsword = blade(1.5, .1);
   const st = new Mesh('p'); st.tube('prop_wood', [{ p: [0, -.8, 0], r: .022 }, { p: [.02, .2, .01], r: .024 }, { p: [-.02, 1, 0], r: .02 }, { p: [.08, 1.2, 0], r: .018 }, { p: [.14, 1.1, 0], r: .012 }], 6); st.sphere('prop_orb', .12, 1.24, 0, .06, 8); out.staff = st;
   const l = new Mesh('p'); l.lathe('prop_wood', 0, -.1, 0, [[.02, 0], [.17, .08], [.2, .2], [.08, .36], [.02, .42]], 10); l.cyl('prop_wood', 0, .3, 0, .018, .014, .5, 5); l.box('prop_wood', 0, .78, 0, .06, .12, .02); out.lute = l;
@@ -484,11 +491,13 @@ function props() {
   const g = new Mesh('p'); g.cyl('prop_wood', 0, -.1, 0, .018, .018, .7, 6); g.cyl('prop_wood', 0, .6, 0, .1, .1, .22, 10, {}); g.push(); out.mallet = g;
   const lad = new Mesh('p'); lad.cyl('prop_wood', 0, -.2, 0, .02, .02, 1.6, 6); lad.sphere('prop_wood', 0, 1.42, 0, .12, 8, .5); out.ladle = lad;
   const p = new Mesh('p'); p.cyl('prop_wood', 0, 0, 0, .008, .008, .24, 5); p.cyl('prop_wood', 0, .22, 0, .03, .036, .04, 8, {}); out.pipe = p;
-  const b = new Mesh('p'); b.box('prop_book', 0, 0, 0, .32, .05, .22); out.book = b;
+  const b = new Mesh('p'); b.box('prop_book', 0, 0, 0, .34, .03, .24); b.box('prop_page', -.08, .03, 0, .15, .012, .21); b.box('prop_page', .08, .03, 0, .15, .012, .21); b.box('prop_book', 0, .03, 0, .01, .02, .22); out.book = b;
   return out;
 }
 
-const list = process.argv[2] ? process.argv.slice(2) : null;
+import { pathToFileURL } from 'node:url';
+const isMain = import.meta.url === pathToFileURL(process.argv[1]).href;
+const list = !isMain ? [] : process.argv[2] ? process.argv.slice(2) : null;
 const all = { ...CAST, ...BEASTS, ...MONSTERS };
 for (const [name, fn] of Object.entries(all)) {
   if (list && !list.includes(name)) continue;
@@ -498,7 +507,7 @@ for (const [name, fn] of Object.entries(all)) {
   writeSkinned(path.join(OUT, name + '.glb'), mesh, s.bones);
   console.log(name.padEnd(20), String(mesh.count()).padStart(7), 'tris', Date.now() - t0, 'ms');
 }
-if (!list) {
+if (isMain && !list) {
   const pr = props();
   writeGLB(path.join(OUT, 'props.glb'), Object.entries(pr).map(([n, m]) => ({ name: n, mesh: m })));
 }
