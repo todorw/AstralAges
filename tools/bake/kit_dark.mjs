@@ -107,27 +107,83 @@ export const DARK = {
     d.box('window_warm', 1.8, .92, -4.6, .12, .3, .12);
     light(fx, 1.8, 1.5, -4.6, '#ffb060', 12, 2.6);
     light(fx, 0, 3.5, 1, '#8098ff', 14, 2);
+    fx.push({ t: 'probe', x: 0, y: 4, z: 0, w: 12, h: 9, d: 13, c: '#40486c', e: 1.0 });
     // reading rug
     m.tint(.55, .08, .12).box('c_velvet', 1.6, .06, 1.6, 4, .04, 5).resetTint();
   },
   // File_036: a throne on a flagstone yard, ruined castle behind
   reader_ruin(m, d, fx) {
-    m.tint(.6, .55, 1);
-    m.box('b_floor', 0, 0, 2, 22, .3, 24);
-    tower(m, d, -14, 0, -14, 5, 22, { roof: 'broken', mat: 'b_castlebrick', win: 'window_blue' });
-    tower(m, d, 2, 0, -18, 6, 29, { roof: 'broken', mat: 'b_castlebrick', win: 'window_blue' });
-    tower(m, d, 15, 0, -13, 4, 16, { roof: 'broken', mat: 'b_castlebrick', win: null });
-    wall(m, d, -14, -14, 2, -18, 12, 2, { mat: 'b_castlebrick' });
-    wall(m, d, 2, -18, 15, -13, 9, 2, { mat: 'b_castlebrick', crenels: false });
+    // File_036: a dark throne on a court of big lavender flagstones, a ruin on the rise behind
+    m.tint(.16, .15, .3).box('b_floor', 0, -.25, 2, 23, .4, 27).resetTint();   // bedding under the slabs
+    for (let j = 0; j < 13; j++) for (let i = 0; i < 11; i++) {
+      if (rnd(1) < .05) continue;                 // a few slabs are missing
+      const w = rnd(1.6, 2.3), dp = rnd(1.5, 2.2), x = -10 + i * 2 + rnd(-.15, .15), z = -10 + j * 2 + rnd(-.15, .15);
+      const shade = rnd(.8, 1.05);
+      m.tint(.52 * shade, .48 * shade, .92 * shade);
+      m.push().translate(x, rnd(-.04, .06), z).rotY(rnd(-4, 4));
+      m.box('b_floor', 0, 0, 0, w - .08, .3, dp - .08, { uvs: .5 });
+      m.pop();
+    }
     m.resetTint();
-    // the chair
-    m.push().translate(0, .3, 8).rotY(0);
-    m.tint(.5, .4, .3).box('w_dark', 0, 0, -.5, 1.5, .55, 1.4).box('w_dark', 0, .55, -1.05, 1.5, 1.7, .22).resetTint();
-    for (const x of [-.8, .8]) m.box('w_dark', x, .55, -.5, .12, .35, 1.2);
+    // the ruin: jagged walls and broken towers on a rocky rise
+    m.tint(.42, .4, .62);
+    for (let i = 0; i < 9; i++) m.rock('rock_dark', -22 + i * 5.5, -1, -40 + rnd(-3, 3), rnd(5, 8), n3, .55, 2);
+    const ruinWall = (x0, z0, x1, z1, h) => {
+      const L = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(L / 2.4);
+      for (let k = 0; k < n; k++) {
+        const t = (k + .5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, hh = h * rnd(.45, 1.05);
+        m.push().translate(x, 2.5, z).rotY(Math.atan2(x1 - x0, z1 - z0) * 180 / Math.PI);
+        m.box('b_castlebrick', 0, 0, 0, 1.8, hh, L / n + .02);
+        if (k % 3 === 1) d.box('window_blue', .92, hh * .55, 0, .04, 1.4, .35);
+        m.pop();
+      }
+    };
+    ruinWall(-24, -38, -6, -44, 13);
+    ruinWall(-6, -44, 12, -41, 10);
+    ruinWall(12, -41, 24, -34, 8);
+    tower(m, d, -14, 2.5, -42, 4, 26, { roof: 'broken', mat: 'b_castlebrick', win: 'window_blue', windows: 3 });
+    tower(m, d, 0, 2.5, -45, 5, 34, { roof: 'broken', mat: 'b_castlebrick', win: 'window_blue', windows: 4 });
+    tower(m, d, 14, 2.5, -41, 3.4, 20, { roof: 'broken', mat: 'b_castlebrick', win: null });
+    tower(m, d, 22, 2.5, -35, 2.4, 14, { roof: 'broken', mat: 'b_castlebrick', win: null });
+    // broken arches standing alone in the court
+    archway(m, -9, 0, -6, 3, 4, 1.2, 'b_castlebrick', { t: .9 });
+    m.box('b_castlebrick', 7, 0, -7, 1.4, 5.5, 1.4);
+    m.box('b_castlebrick', 7, 5.5, -7, 1.4, 1.2, .7);
+    m.resetTint();
+    // the throne: near black wood, a tall pointed back, finials and a violet cushion
+    m.push().translate(0, .3, 8);
+    m.tint(.16, .13, .16);
+    m.box('w_dark', 0, 0, -.25, 1.6, .5, 1.3);
+    m.box('w_dark', 0, .5, -.85, 1.6, 2.2, .2);
+    m.tri('w_dark', [-.8, 2.7, -.75], [.8, 2.7, -.75], [0, 3.6, -.75]);
+    m.tri('w_dark', [.8, 2.7, -.95], [-.8, 2.7, -.95], [0, 3.6, -.95]);
+    m.quad('w_dark', [-.8, 2.7, -.95], [-.8, 2.7, -.75], [0, 3.6, -.75], [0, 3.6, -.95]);
+    m.quad('w_dark', [.8, 2.7, -.75], [.8, 2.7, -.95], [0, 3.6, -.95], [0, 3.6, -.75]);
+    for (const x of [-.86, .86]) {
+      m.box('w_dark', x, 0, -.85, .22, 3.0, .22);
+      m.cyl('gold', x, 3.0, -.85, .1, 0, .5, 6);
+      m.box('w_dark', x, .5, -.2, .16, .55, 1.15);
+      m.box('w_dark', x, 1.02, -.2, .22, .08, 1.25);
+    }
+    m.tint(.05, .04, .07);
+    for (let k = 0; k < 3; k++) m.box('w_dark', 0, .8 + k * .6, -.73, 1.0 - k * .15, .4, .04);
+    m.tint(.16, .07, .42);
+    m.box('c_velvet', 0, .5, -.25, 1.3, .14, 1.1);
+    m.box('c_velvet', 0, .64, -.68, 1.2, 1.0, .12);
+    m.resetTint();
     m.pop();
-    light(fx, 0, 3, 8, '#8080ff', 13, 1.4);
-    fire(fx, -6, .6, 6, .8, 'blue');
-    m.cyl('b_oldstone', -6, .3, 6, .5, .7, .9, 8);
+    // blue braziers either side
+    for (const x of [-3.4, 3.4]) {
+      m.cyl('iron', x, .3, 7, .08, .06, 1.3, 6);
+      m.lathe('iron', x, 1.5, 7, [[.1, 0], [.42, .3], [.46, .42]], 10);
+      fire(fx, x, 1.85, 7, .7, 'blue');
+      light(fx, x, 2.3, 7, '#6080ff', 10, 1.8);
+    }
+    light(fx, 0, 3.4, 9.5, '#9aa8ff', 9, 1.4);
+    // a gnarled tree leaning over the court, its leaves catching the moon
+    const top = gnarledTrunk(m, 'bark_oak', -13, 9, 1.1, 11, { roots: 6 });
+    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .6; bough(m, 'bark_oak', [top[0], top[1] - rnd(3), top[2]], [Math.cos(a), .5, Math.sin(a)], 8, .45, 1); }
+    leafMass(d, top[0], top[1] + 1, top[2], 8, 70);
   },
   // File_038: the black obelisk in the storm
   obelisk(m, d, fx) {
@@ -254,15 +310,34 @@ export const DARK = {
   },
   // IMG_9470/71: crooked rooftops, stone balustrade, lanterns
   crooked_town(m, d, fx) {
-    const spots = [[-34, -24, 1.1, 30], [8, -38, 1.3, 170], [36, -18, 1, -40], [-44, 16, .95, 80], [44, 26, 1.1, -100], [-20, 46, .9, 150], [22, 48, 1, 190], [-8, 4, .85, 15]];
-    for (const [x, z, s, r] of spots) crookedHouse(m, d, fx, x, z, s, r);
-    // stone terrace wall foreground (IMG_9470)
-    m.tint(.5, .5, .75);
-    m.box('b_cobble', 0, 0, 0, 80, .2, 80);
-    for (let i = 0; i < 7; i++) { m.box('b_blocks', -18 + i * 6, 0, -8, 2, 3.4, 2); m.box('b_blocks', -15 + i * 6, 0, -8, 4, 1.4, 1.2); }
+    // IMG_9470: a tight crooked lane of witch-hat houses, a parapet looking out at the moon,
+    // a dark watchtower with a gargoyle on the corner
+    m.tint(.42, .42, .62);
+    m.box('b_cobble', 0, 0, 0, 74, .2, 92);
     m.resetTint();
-    for (const [x, z] of [[-24, 8], [24, 8], [0, 30], [-40, -6], [40, -2]]) lamp(m, d, fx, x, 0, z, 4.2, '#ffb060');
+    // the lane winds north toward the parapet; houses lean in from both sides
+    for (let i = 0; i < 9; i++) {
+      const z = 36 - i * 8.2, bend = Math.sin(i * .7) * 5;
+      crookedHouse(m, d, fx, bend - 11 - rnd(0, 2), z, rnd(.75, .95), 90 + rnd(-12, 12));
+      crookedHouse(m, d, fx, bend + 11 + rnd(0, 2), z - 3, rnd(.75, .95), -90 + rnd(-12, 12));
+      if (i % 2 === 0) lamp(m, d, fx, bend + (i % 4 ? 4.5 : -4.5), .2, z, 4.0, '#ffb060');
+    }
+    // second row behind, so the roofline is a crowd of hats
+    for (let i = 0; i < 6; i++) {
+      crookedHouse(m, d, fx, -27 - rnd(0, 4), 30 - i * 12, rnd(.85, 1.05), 90 + rnd(-20, 20));
+      crookedHouse(m, d, fx, 27 + rnd(0, 4), 26 - i * 12, rnd(.85, 1.05), -90 + rnd(-20, 20));
+    }
+    // the parapet on the north edge, merlons and a stair down
+    m.tint(.46, .47, .66);
+    m.box('b_blocks', 0, 0, -44, 60, 3.2, 2.4);
+    for (let i = 0; i < 16; i++) m.box('b_blocks', -28 + i * 3.75, 3.2, -44, 1.9, 1.4, 2.6);
+    for (let i = 0; i < 6; i++) m.box('b_blocks', 20, 0, -40 + i * 1.1, 4, 3.2 - i * .55, 1.1);
+    // the watchtower on the west corner
+    tower(m, d, -33, 0, -44, 5, 26, { mat: 'b_blocks', roof: 'crenel', win: 'window_warm', windows: 4 });
+    m.resetTint();
+    statue(m, -29.6, 28.2, -40.6, .8, 'b_oldstone', { plinth: 'b_oldstone' });
     light(fx, 0, 16, 0, '#5060c0', 40, 1.2);
+    light(fx, 0, 4, -40, '#8090ff', 20, 1.4);
   },
   // File_053: A-frame log cabin, rocking chair on leaves, pipe smoke
   aframe_cabin(m, d, fx) {
@@ -496,6 +571,7 @@ export const DARK = {
     }
     d.push().translate(2, 2.3, 2.6).rotX(-10); d.box('book_glow', 0, 0, 0, 1.4, .1, 1); d.pop();
     light(fx, 2, 3.2, 3, '#30ffb0', 15, 3);
+    fx.push({ t: 'probe', x: 0, y: 7, z: 0, w: 26, h: 14, d: 40, c: '#5a2830', e: .8 });
     for (let i = 0; i < 12; i++) { fx.push({ t: 'book', x: rnd(-9, 9), y: rnd(4, 10), z: rnd(-8, 12) }); }
   },
   // IMG_9501: stones and reeds in the fen

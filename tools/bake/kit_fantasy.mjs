@@ -34,7 +34,7 @@ export const FANTASY = {
   // IMG_9443: the goblin tavern. Vaulted hall, red and black chequered floor, long tables, stained glass.
   goblin_tavern(m, d, fx) {
     const W = 28, L = 50, H = 9, mat = 'b_cobble';
-    m.tint(.42, .42, .8);
+    m.tint(.78, .64, .52);
     m.box(mat, -W / 2, 0, 0, 1, H, L);
     m.box(mat, W / 2, 0, 0, 1, H, L);
     m.box(mat, 0, 0, -L / 2, W, H, 1);
@@ -47,7 +47,7 @@ export const FANTASY = {
       m.quad(mat, P(a0, -L / 2), P(a1, -L / 2), P(a1, L / 2), P(a0, L / 2), { uvs: .5 });
     }
     m.resetTint();
-    for (let i = 0; i < 2; i++) { const z = i ? L / 2 : -L / 2; const s = i ? 1 : -1; for (let k = 0; k < 8; k++) { const a0 = k / 8 * Math.PI, a1 = (k + 1) / 8 * Math.PI; m.tri('b_cobble', [0, H, z], [Math.cos(a0) * W / 2, H + Math.sin(a0) * 9, z], [Math.cos(a1) * W / 2, H + Math.sin(a1) * 9, z]); } }
+    for (let i = 0; i < 2; i++) { const z = i ? L / 2 : -L / 2; const s = i ? 1 : -1; for (let k = 0; k < 8; k++) { const a0 = k / 8 * Math.PI, a1 = (k + 1) / 8 * Math.PI; const P0 = [Math.cos(a0) * W / 2, H + Math.sin(a0) * 9, z], P1 = [Math.cos(a1) * W / 2, H + Math.sin(a1) * 9, z]; m.tri('b_cobble', [0, H, z], P0, P1); m.tri('b_cobble', [0, H, z], P1, P0); } }
     for (let i = 0; i < 16; i++) for (let k = 0; k < 28; k++) {
       m.tint(...((i + k) % 2 ? [.5, .05, .06] : [.1, .1, .22]));
       m.box('b_floor', -W / 2 + 1 + i * 1.8, .02, -L / 2 + 1 + k * 1.8, 1.78, .1, 1.78, { uvs: .6 });
@@ -77,6 +77,7 @@ export const FANTASY = {
     light(fx, -9, 4, -6, '#ff9050', 18, 3); light(fx, 9, 4, -6, '#ff9050', 18, 3);
     light(fx, -9, 4, 12, '#ff9050', 18, 3); light(fx, 9, 4, 12, '#ff9050', 18, 3);
     light(fx, 0, 8, -22, '#5080ff', 18, 3);
+    fx.push({ t: 'probe', x: 0, y: 8, z: 0, w: W, h: 18, d: L, c: '#a86a3c', e: 1.0 });
     // outside: a big inn sign
     m.box('w_dark', 7, 4, L / 2 + 2, .3, 5, .3); d.box('banner_gold', 7, 5, L / 2 + 3, .1, 2, 2.4);
   },
