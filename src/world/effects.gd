@@ -59,8 +59,8 @@ static func fire(pos: Vector3, s: float, color: String) -> GPUParticles3D:
 	var c1 := Color(1, .35, .05)
 	match color:
 		"blue":
-			c0 = Color(.7, .85, 1)
-			c1 = Color(.1, .2, 1)
+			c0 = Color(.35, .6, 1.4)
+			c1 = Color(.08, .14, .9)
 		"red":
 			c0 = Color(1, .4, .3)
 			c1 = Color(.8, .02, .02)
@@ -268,6 +268,61 @@ static func flying_book(pos: Vector3) -> Node3D:
 	var tw := mi.create_tween().set_loops()
 	tw.tween_property(mi, "position:y", pos.y + randf_range(.5, 1.2), randf_range(1.6, 3.0)).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(mi, "position:y", pos.y, randf_range(1.6, 3.0)).set_trans(Tween.TRANS_SINE)
+	return mi
+
+static var _arc: ArrayMesh
+
+## A pale crescent left in the air by a sword stroke. kind 0 and 1 sweep across, 2 is the overhead slam.
+static func slash(pos: Vector3, yaw: float, kind: int) -> MeshInstance3D:
+	if _arc == null:
+		var v := PackedVector3Array()
+		var c := PackedColorArray()
+		var idx := PackedInt32Array()
+		var n := 24
+		for i in n + 1:
+			var t := float(i) / n
+			var a := lerpf(-1.25, 1.25, t)
+			var r0 := 0.85
+			var r1 := 1.45 + 0.12 * sin(t * PI)
+			v.append(Vector3(sin(a) * r0, 0, cos(a) * r0))
+			v.append(Vector3(sin(a) * r1, 0, cos(a) * r1))
+			var al := pow(t, 1.6)      # bright at the leading edge, gone at the tail
+			c.append(Color(1, 1, 1, al * .25))
+			c.append(Color(1, 1, 1, al))
+			if i > 0:
+				var b := (i - 1) * 2
+				idx.append_array([b, b + 1, b + 2, b + 1, b + 3, b + 2])
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_COLOR] = c
+		arr[Mesh.ARRAY_INDEX] = idx
+		_arc = ArrayMesh.new()
+		_arc.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _arc
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(.9, .95, 1.0, .9) if kind < 2 else Color(1, .92, .7, .9)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos
+	var b := Basis(Vector3.UP, yaw)
+	if kind == 1:
+		b = b * Basis(Vector3.FORWARD, PI) * Basis(Vector3.BACK, -.6)       # the backhand, mirrored
+	elif kind == 2:
+		b = b * Basis(Vector3.BACK, PI * .5) * Basis(Vector3.UP, 0)           # stood on end for the slam
+	else:
+		b = b * Basis(Vector3.BACK, .6)
+	mi.basis = b.scaled(Vector3(.6, .6, .6))
+	var tw := mi.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3(1.15, 1.15, 1.15), .2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "albedo_color:a", 0.0, .22)
+	tw.chain().tween_callback(mi.queue_free)
 	return mi
 
 ## Damage number rising from a target.
