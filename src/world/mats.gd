@@ -9,7 +9,9 @@ static var fx_shader: Shader
 
 static func pbr(tex: String) -> Dictionary:
 	var dir := "res://assets/textures/pbr/%s/" % tex
-	return {"a": load(dir + "albedo.jpg"), "n": load(dir + "normal.jpg"), "r": load(dir + "rough.jpg")}
+	# designed textures (png) take precedence over the photographed ones (jpg)
+	var ext := ".png" if ResourceLoader.exists(dir + "albedo.png") else ".jpg"
+	return {"a": load(dir + "albedo" + ext), "n": load(dir + "normal" + ext), "r": load(dir + "rough" + ext)}
 
 static func flora(tex: Texture2D, base: Color, opts := {}) -> ShaderMaterial:
 	if flora_shader == null:
@@ -115,6 +117,44 @@ static func _make(n: String) -> Material:
 	if n.begins_with("b_") or n.begins_with("r_") or n.begins_with("w_") or n.begins_with("c_"):
 		return std(n, _uv(n))
 	match n:
+		"hero_steel": return _armour(Color(1, 1, 1), .78, .34)
+		"hero_blade": return _armour(Color(.78, .8, .86), 1.0, .14)
+		"hero_gold": return _armour(Color(1, .74, .32), 1.0, .26, false)
+		"hero_dark": return solid(Color(.01, .01, .015), .9)
+		"hero_eye": return glow(Color(.45, .75, 1), 5.0)
+		"hero_horn":
+			var hm := StandardMaterial3D.new()
+			hm.vertex_color_use_as_albedo = true
+			hm.albedo_texture = load("res://assets/textures/detail/horn_a.png")
+			hm.normal_enabled = true
+			hm.normal_texture = load("res://assets/textures/detail/horn_n.png")
+			hm.uv1_scale = Vector3(1, 2, 1)
+			hm.roughness = .45
+			return hm
+		"hero_mail":
+			var cm := StandardMaterial3D.new()
+			cm.vertex_color_use_as_albedo = true
+			cm.albedo_texture = load("res://assets/textures/detail/mail_a.png")
+			cm.normal_enabled = true
+			cm.normal_texture = load("res://assets/textures/detail/mail_n.png")
+			cm.normal_scale = 1.6
+			cm.uv1_scale = Vector3(2, 2, 1)
+			cm.metallic = .9
+			cm.roughness = .4
+			return cm
+		"hero_leather": return std("c_leather", 3.0)
+		"hero_cloth", "hero_cape":
+			# the velvet photo is red: keep its weave in the normal map, take the colour from the model
+			var vm := std("c_velvet", 2.0)
+			vm.albedo_texture = null
+			vm.normal_scale = 1.6
+			vm.cull_mode = BaseMaterial3D.CULL_DISABLED
+			vm.rim_enabled = true          # velvet catches light at grazing angles
+			vm.rim = .22
+			vm.rim_tint = .7
+			vm.roughness_texture = null
+			vm.roughness = .85
+			return vm
 		"m_plate": return std("m_plate", 1.0, Color(.7, .72, .8), .8, .36)
 		"t_mossrock_m": return std("t_mossrock", .35)
 		"t_snow_m": return std("t_snow", 1.0, Color(1, 1, 1.05))
@@ -249,6 +289,22 @@ static func _make(n: String) -> Material:
 	var fallback := StandardMaterial3D.new()
 	fallback.albedo_color = Color(1, 0, 1)
 	return fallback
+
+## Blued and polished plate: hammered dents and fine scratches from a detail normal map.
+static func _armour(c: Color, metal: float, rough: float, dents := true) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.vertex_color_use_as_albedo = true
+	m.metallic = metal
+	m.roughness = rough
+	m.metallic_specular = .6
+	if dents:
+		m.normal_enabled = true
+		m.normal_texture = load("res://assets/textures/detail/plate_n.png")
+		m.normal_scale = .7
+		m.albedo_texture = load("res://assets/textures/detail/plate_a.png")
+		m.uv1_scale = Vector3(1.5, 1.5, 1)
+	return m
 
 static func _uv(n: String) -> float:
 	return 1.0
