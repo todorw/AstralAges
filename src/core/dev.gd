@@ -45,11 +45,15 @@ func _shoot(n: String) -> void:
 	print("shot ", n, " fps~", snappedf(frames / max(ft, 0.001), 0.1), " draw=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), " vram=", int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), " nodes=", Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 
 var title_frames := 0
+var hitch_on := false
+var hitch_times: Array[float] = []
 func _process(delta: float) -> void:
+	if hitch_on:
+		hitch_times.append(delta * 1000.0)
 	if title_shot != "":
 		title_frames += 1
-		if title_frames == 236:
-			Game.main.ui.title.get_child(2).visible = false      # the splash shows no buttons
+		if title_frames == 236 and title_shot.contains("splash"):
+			Game.main.ui.hide_title_buttons()      # the splash shows no buttons
 		if title_frames == 240:
 			get_viewport().get_texture().get_image().save_png(title_shot)
 			print("title shot saved")
@@ -91,6 +95,8 @@ func _process(delta: float) -> void:
 			var up := float(p[3]) if p.size() > 3 else 1.0
 			Game.player.global_position = Vector3(x, Game.height_at(x, z) + up, z)
 			Game.player.velocity = Vector3.ZERO
+			Game.player.reset_physics_interpolation()
+			Game.player.pivot_s = Vector3.INF
 			main.terrain.update_collision(Game.player.global_position)
 			wait = 5
 		"@wait":
@@ -144,6 +150,9 @@ func _process(delta: float) -> void:
 				"terrain": m.terrain.visible = false
 				"landmarks": m.landmarks.visible = false
 				"water": m.water.visible = false
+				"c0": m.clutter.get_child(0).visible = false
+				"c1": m.clutter.get_child(1).visible = false
+				"c2": m.clutter.get_child(2).visible = false
 		"@fps":
 			wait = 90
 			frames = 0
@@ -204,6 +213,7 @@ func _process(delta: float) -> void:
 				if e is Boss and is_instance_valid(e):
 					var d: Vector3 = e.global_position - Game.player.global_position
 					Game.player.body_yaw = atan2(d.x, d.z)
+					Game.player.cam_yaw = atan2(d.x, d.z) - PI
 					if d.length() > 7.0:
 						Game.player.global_position += d.normalized() * (d.length() - 5.0)
 		"@course_test":
@@ -237,6 +247,48 @@ func _process(delta: float) -> void:
 			Game.player.global_position = Vector3(sl.x, Game.height_at(sl.x, sl.z + 74.0) + 1.0, sl.z + 74.0)
 			Game.player.cam_yaw = 0.0
 			Game.player.cam_pitch = 0.62
+		"@cam":
+			Game.player.cam_target_dist = float(p[1])
+			Game.player.cam_dist = float(p[1])
+			Game.player.col_dist = float(p[1])
+		"@hud":
+			Game.main.ui.hud.visible = p[1] == "on"
+		"@dbg":
+			var mn: Control = Game.main.ui.menu
+			print("DBG root=", Game.main.ui.root.size, " menu=", mn.size, " pos=", mn.position, " frame=", mn.get_child(1).size, " page=", mn.page.size, " anchors=", mn.anchor_right, ",", mn.anchor_bottom)
+		"@hitch_start":
+			hitch_times.clear()
+			hitch_on = true
+		"@hitch_report":
+			hitch_on = false
+			var s := hitch_times.duplicate()
+			s.sort()
+			var n := s.size()
+			var over := 0
+			for t in s:
+				if t > 50.0:
+					over += 1
+			print("HITCH ", p[1], " frames=", n, " median=", snappedf(s[n / 2], .1), " p99=", snappedf(s[int(n * .99)], .1), " max=", snappedf(s[n - 1], .1), " over50ms=", over)
+		"@frame":
+			# stand the hidden player where an actor is and swing the camera round to its face
+			var fx := float(p[1])
+			var fz := float(p[2])
+			Game.player.global_position = Vector3(fx, Game.height_at(fx, fz) + float(p[5]), fz)
+			Game.player.velocity = Vector3.ZERO
+			Game.player.reset_physics_interpolation()
+			Game.player.pivot_s = Vector3.INF
+			Game.player.cam_yaw = float(p[3])
+			Game.player.cam_pitch = .06
+			Game.player.cam_target_dist = float(p[4])
+			Game.player.cam_dist = float(p[4])
+			Game.player.col_dist = float(p[4])
+			Game.main.terrain.update_collision(Game.player.global_position)
+			wait = 5
+		"@lights":
+			var ls: LanternSystem = Game.main.lanterns
+			print("LANTERNS spots=", ls.spots.size())
+			for l in ls.lights:
+				print("  light at ", l.global_position, " e=", snappedf(l.light_energy, .01), " on=", l.get_meta("on", false), " visible=", l.is_visible_in_tree())
 		"@hide":
 			Game.player.visual.visible = false
 		"@quit":

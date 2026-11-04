@@ -29,6 +29,18 @@ var quality := 1
 var mouse_sens := 1.0
 var vol_music := 0.7
 var vol_sfx := 0.9
+var fov := 66.0
+var vsync := true
+var fullscreen := false
+var show_fps := false
+var invert_y := false
+var render_scale := 0.0      # 0 = follow the quality preset
+var retro := true             # crisp low resolution pixels, the early-2000s look
+
+## Fog of war for the map: 128 x 128 cells over the island, lit as you walk
+const EXPLORE_N := 128
+var explored_img: Image
+var explored_tex: ImageTexture
 const QUALITY := {
 	"grass": [0.3, 0.6, 1.0, 1.5],
 	"flora": [0.6, 0.85, 1.0, 1.0],
@@ -70,6 +82,8 @@ func _enter_tree() -> void:
 	RenderingServer.global_shader_parameter_add("g_time", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	RenderingServer.global_shader_parameter_add("g_player", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO)
 	load_settings()
+	explored_img = Image.create(EXPLORE_N, EXPLORE_N, false, Image.FORMAT_L8)
+	explored_tex = ImageTexture.create_from_image(explored_img)
 	world = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/world.json"))
 	content = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/content.json"))
 	var hb := FileAccess.get_file_as_bytes("res://assets/world/height.bin")
@@ -89,6 +103,9 @@ func _rgba(f: String, size: int) -> ImageTexture:
 
 var _t := 0.0
 func _process(d: float) -> void:
+	if _stop_until > 0 and Time.get_ticks_msec() >= _stop_until:
+		_stop_until = 0
+		Engine.time_scale = 1.0
 	_t += d
 	play_time += d
 	RenderingServer.global_shader_parameter_set("g_time", _t)
@@ -137,6 +154,60 @@ func landmark(id: String) -> Dictionary:
 		if l.id == id:
 			return l
 	return {}
+
+# ---- hit-stop ----
+var _stop_until := 0
+func hitstop(seconds: float) -> void:
+	Engine.time_scale = 0.06
+	_stop_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+
+# ---- exploration ----
+func _cell(p: Vector3) -> Vector2i:
+	return Vector2i(clampi(int((p.x + HALF) / 6144.0 * EXPLORE_N), 0, EXPLORE_N - 1), clampi(int((p.z + HALF) / 6144.0 * EXPLORE_N), 0, EXPLORE_N - 1))
+
+func is_explored(p: Vector3) -> bool:
+	var c := _cell(p)
+	return explored_img.get_pixel(c.x, c.y).r > .3
+
+## Light up the fog in a soft circle around a point. Returns true when anything changed.
+func explore(p: Vector3, radius := 300.0) -> bool:
+	var c := _cell(p)
+	var r := radius / 6144.0 * EXPLORE_N
+	var changed := false
+	for j in range(c.y - int(r) - 1, c.y + int(r) + 2):
+		for i in range(c.x - int(r) - 1, c.x + int(r) + 2):
+			if i < 0 or j < 0 or i >= EXPLORE_N or j >= EXPLORE_N:
+				continue
+			var v := clampf(1.2 - Vector2(i - c.x, j - c.y).length() / r, 0.0, 1.0)
+			var old := explored_img.get_pixel(i, j).r
+			if v > old + .02:
+				explored_img.set_pixel(i, j, Color(v, v, v))
+				changed = true
+	if changed:
+		explored_tex.update(explored_img)
+	return changed
+
+## Where an active quest wants you to go, for the compass and the map.
+func quest_target(q: String):
+	var lm := ""
+	match q:
+		"main_atlas": lm = "hollow_arena"
+		"main_sun": lm = "rage_castle"
+		"side_dj": lm = "chef_kitchen"
+		"side_rotunda": lm = "flame_knight"
+		"main_sigils":
+			for pair in [["regent", "regent_throne"], ["thorn", "thorn_court"], ["starwyrm", "wyrm_peak"], ["wyvern", "wyvern_nest"]]:
+				if not bosses_dead.has(pair[0]):
+					lm = pair[1]
+					break
+	if lm != "":
+		var l := landmark(lm)
+		return Vector3(l.x, l.y, l.z)
+	for c in content.courses:
+		if c.id == q:
+			var l := landmark(c.landmark)
+			return Vector3(float(l.x) + float(c.ox), float(l.y), float(l.z) + float(c.oz))
+	return null
 
 # ---- derived stats ----
 func item(id: String) -> Dictionary:
@@ -273,6 +344,7 @@ func save_game() -> void:
 		"inventory": inventory, "equip": equip, "owned": owned, "abilities": abilities, "visions": visions, "waystones": waystones,
 		"quests": quests, "relics": relics, "sigils": sigils, "bosses_dead": bosses_dead, "chests": chests, "talked": talked, "play_time": play_time,
 		"pos": [player.global_position.x, player.global_position.y, player.global_position.z],
+		"explored": Marshalls.raw_to_base64(explored_img.get_data()),
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -308,6 +380,9 @@ func load_game() -> bool:
 	talked = d.talked
 	play_time = float(d.play_time)
 	spawn_point = Vector3(d.pos[0], d.pos[1], d.pos[2])
+	if d.has("explored"):
+		explored_img.set_data(EXPLORE_N, EXPLORE_N, false, Image.FORMAT_L8, Marshalls.base64_to_raw(d.explored))
+		explored_tex.update(explored_img)
 	return true
 
 func reset_progress() -> void:
@@ -332,6 +407,8 @@ func reset_progress() -> void:
 	chests = {}
 	talked = {}
 	play_time = 0.0
+	explored_img.fill(Color.BLACK)
+	explored_tex.update(explored_img)
 
 func save_settings() -> void:
 	var c := ConfigFile.new()
@@ -339,6 +416,8 @@ func save_settings() -> void:
 	c.set_value("input", "sens", mouse_sens)
 	c.set_value("audio", "music", vol_music)
 	c.set_value("audio", "sfx", vol_sfx)
+	for k in ["fov", "vsync", "fullscreen", "show_fps", "invert_y", "render_scale", "retro"]:
+		c.set_value("display", k, get(k))
 	c.save(SETTINGS_PATH)
 
 func load_settings() -> void:
@@ -348,3 +427,5 @@ func load_settings() -> void:
 		mouse_sens = c.get_value("input", "sens", 1.0)
 		vol_music = c.get_value("audio", "music", 0.7)
 		vol_sfx = c.get_value("audio", "sfx", 0.9)
+		for k in ["fov", "vsync", "fullscreen", "show_fps", "invert_y", "render_scale", "retro"]:
+			set(k, c.get_value("display", k, get(k)))
