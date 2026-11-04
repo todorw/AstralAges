@@ -17,6 +17,7 @@ func setup(pos: Vector3, v: Vector3, damage: float, is_friendly: bool, c: Color,
 	dmg = damage
 	friendly = is_friendly
 	color = c
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	var m := MeshInstance3D.new()
 	var s := SphereMesh.new()
 	s.radius = size

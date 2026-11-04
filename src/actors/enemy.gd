@@ -25,6 +25,7 @@ var bob := 0.0
 var label: Label3D
 var label_t := 0.0
 var moved := 0.0
+var kv := Vector3.ZERO
 
 func setup(kind: String, pos: Vector3, t: int) -> Enemy:
 	def = Game.content.enemies[kind]
@@ -44,23 +45,23 @@ func setup(kind: String, pos: Vector3, t: int) -> Enemy:
 	add_child(visual)
 	wander_t = randf() * 3.0
 	Game.enemies.append(self)
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	return self
 
 func _exit_tree() -> void:
 	Game.enemies.erase(self)
 
-func take_damage(d: float, from: Vector3) -> void:
+func take_damage(d: float, from: Vector3, knock := 2.8) -> void:
 	if dead:
 		return
 	hp -= d
 	stagger = .28
 	state = "chase"
 	Effects.number(self, d)
-	if visual.mat:
-		visual.mat.set_shader_parameter("hit_flash", 1.0)
+	visual.flash(1.0)
 	var back := (global_position - from)
 	back.y = 0
-	position += back.normalized() * .45
+	kv += back.normalized() * knock / max(1.0, float(def.scale))
 	if visual.rig and visual.rig.clip == "":
 		visual.rig.play("hit")
 	get_parent().add_child(Effects.burst(global_position + Vector3.UP, Color(1, .4, .2), 8))
@@ -83,8 +84,7 @@ func _die() -> void:
 func _physics_process(dt: float) -> void:
 	if dead:
 		dead_t += dt
-		if visual.mat:
-			visual.mat.set_shader_parameter("dissolve", clampf((dead_t - 1.2) / 1.2, 0.0, 1.0))
+		visual.fade_out(clampf((dead_t - 1.2) / 1.2, 0.0, 1.0))
 		if visual.rig:
 			visual.rig.update(dt)
 		if dead_t > 2.5:
@@ -99,8 +99,8 @@ func _physics_process(dt: float) -> void:
 	attack_cd = max(0.0, attack_cd - dt)
 	if stagger > 0.0:
 		stagger -= dt
-		if stagger <= 0.0 and visual.mat:
-			visual.mat.set_shader_parameter("hit_flash", 0.0)
+		if stagger <= 0.0:
+			visual.flash(0.0)
 		_finish(dt, Vector3.ZERO)
 		return
 	if state == "idle" and dist < 24.0:
@@ -149,7 +149,8 @@ func _physics_process(dt: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(move.x, move.z), 1.0 - exp(-dt * 4.0))
 
 func _finish(dt: float, move: Vector3) -> void:
-	position += move * dt
+	position += (move + kv) * dt
+	kv *= exp(-dt * 7.0)
 	var gy := Game.height_at(position.x, position.z)
 	bob += dt
 	if flying:
