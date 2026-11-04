@@ -42,6 +42,8 @@ func setup(d: Dictionary) -> Npc:
 		add_child(visual)
 		if visual.rig and visual.rig.idx.has("hips"):
 			visual.rig.set_pose(anim)
+		if anim in ["guard", "kneel_sword", "sit_sword", "stand_staff"]:
+			visual.point_props_down()
 		if anim == "float":
 			visual.position.y = .3
 		if model in QUAD_MODELS:
