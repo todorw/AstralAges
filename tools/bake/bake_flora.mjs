@@ -21,6 +21,14 @@ function card(m, mat, c, center, s, wind = 1, tall = 1) {
   const col = [1, 1, 1, wind];
   m.quad(mat, a, b, e, d, { uv: [[0, 1], [1, 1], [1, 0], [0, 0]], ns: [out, out, out, out], cols: [col, col, col, col] });
 }
+// distant canopy: three crossed leaf cards per cluster, so far trees keep a ragged leafy outline
+function crossCards(m, mat, x, y, z, s, center) {
+  for (let k = 0; k < 3; k++) {
+    const a = k / 3 * Math.PI + .3, ax = [Math.cos(a) * s, 0, Math.sin(a) * s];
+    const out = V.norm([x - center[0], s * 1.2, z - center[2]]), col = [1, 1, 1, .6];
+    m.quad(mat, [x - ax[0], y - s, z - ax[2]], [x + ax[0], y - s, z + ax[2]], [x + ax[0], y + s, z + ax[2]], [x - ax[0], y + s, z - ax[2]], { uv: [[0, 1], [1, 1], [1, 0], [0, 0]], ns: [out, out, out, out], cols: [col, col, col, col] });
+  }
+}
 function blob(m, mat, x, y, z, rad, sq = .8) { m.push(); m.rock(mat, x, y, z, rad, n3, sq, 1); m.pop(); }
 
 function branch(m, bark, start, dir, len, rad, depth, ctx) {
@@ -62,7 +70,8 @@ function broadTree({ h = 9, trunk = .6, bark = 'bark_oak', leaf = 'leaf_oak', le
       card(m, leaf, c, center, size * r(.7, 1.1));
     }
     f.cyl('far_bark', 0, 0, 0, trunk, trunk * .5, h * .7, 5);
-    for (let i = 0; i < 4; i++) { const a = i * 1.7; blob(f, farLeaf, Math.cos(a) * h * .22 * spread, h * (.62 + i * .08), Math.sin(a) * h * .22 * spread, h * .34 * Math.min(1.2, spread * .9 + .1)); }
+    const cardLeaf = farLeaf === 'far_blossom' ? 'leaf_blossom' : farLeaf === 'far_red' ? 'leaf_red' : leaf;
+    for (let i = 0; i < 6; i++) { const a = i * 1.1; crossCards(f, cardLeaf, Math.cos(a) * h * .2 * spread, h * (.6 + (i % 3) * .1), Math.sin(a) * h * .2 * spread, h * .26 * Math.min(1.2, spread * .9 + .1), [0, h * .7, 0]); }
   } else {
     f.cyl('far_bark', 0, 0, 0, trunk, trunk * .4, h * .8, 5);
     for (const t of ctx.tips.slice(0, 8)) f.tube('far_bark', [{ p: [0, h * .45, 0], r: trunk * .3 }, { p: t, r: .05 }], 3);
