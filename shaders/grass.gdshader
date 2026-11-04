@@ -50,7 +50,14 @@ void vertex() {
 	// lit like the ground, not like upright cards, so grass melts into the terrain
 	NORMAL = normalize(vec3(nn.x * 0.6, 1.0, nn.y * 0.6));
 	vec3 c = flower_mode > 0.5 ? fv.rgb : tv.rgb;
-	col = c * (0.75 + rnd * 0.5);
+	// patches: some ground lush, some dry, and a tuft-to-tuft wobble on top
+	vec4 pn = textureLod(noise_tex, w * 0.021, 0.0);
+	float lum = dot(c, vec3(0.3, 0.59, 0.11));
+	c = mix(vec3(lum), c, 0.7);
+	vec3 dry = c * vec3(1.25, 1.05, 0.62);
+	c = mix(c, dry, smoothstep(0.55, 0.8, pn.r) * 0.6);
+	c *= 0.7 + pn.g * 0.45;
+	col = c * (0.8 + rnd * 0.4);
 	fade = UV.y;
 }
 
@@ -64,7 +71,11 @@ void fragment() {
 		ALBEDO = mix(t.rgb * vec3(0.6, 0.75, 0.5), t.rgb * col * 1.6, petal);
 		EMISSION = col * petal * 0.1;
 	} else {
-		ALBEDO = t.rgb * col * 1.55 * mix(0.5, 1.15, 1.0 - fade);
+		// dark at the roots where the blades crowd together, bright at the tips
+		float tip = 1.0 - fade;
+		ALBEDO = t.rgb * col * 1.25 * mix(0.22, 1.12, pow(tip, 0.8));
+		BACKLIGHT = col * 0.35 * tip;
+		SPECULAR = 0.25;
 	}
-	ROUGHNESS = 0.8;
+	ROUGHNESS = 0.7;
 }

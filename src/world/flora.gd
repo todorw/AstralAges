@@ -3,7 +3,7 @@ extends Node3D
 ## Instanced trees and rocks in chunks, near and far LOD, plus a small pool of tree colliders.
 
 const NEAR_RANGES := [110.0, 165.0, 240.0, 320.0]
-const FAR_RANGE := 2600.0
+const FAR_RANGE := 820.0
 const SHADOW_RANGE := 200.0
 
 ## radius of the trunk collider per flora type (0 = walk through)
