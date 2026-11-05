@@ -6,10 +6,37 @@
 @talk
 @wait 5
 @nextdialog
+@wait 3
 @nextdialog
+@wait 3
 @nextdialog
+@wait 3
 @nextdialog
+@wait 3
 @nextdialog
+@wait 3
+@nextdialog
+@wait 3
+@nextdialog
+@wait 3
+@nextdialog
+@wait 3
+@nextdialog
+@wait 3
+@nextdialog
+@wait 3
+@nextdialog
+@wait 3
+@nextdialog
+@wait 3
+@nextdialog
+@wait 3
+@nextdialog
+@wait 3
+@nextdialog
+@wait 3
+@nextdialog
+@wait 3
 @wait 5
 @state
 @tp -760 -10
