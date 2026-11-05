@@ -4,7 +4,7 @@ An open world 3D RPG platformer built in Godot 4.7 from the 119 unique screensho
 
 ## Play
 
-Double-click **`Play.bat`** (or run `build/AstralAges.exe`). F11 toggles fullscreen. Saves go to `%APPDATA%\Godot\app_userdata\Astral Ages`.
+Double-click **`Play.bat`** (or run `build/AstralAges.exe`). Saves go to `%APPDATA%\Godot\app_userdata\Astral Ages`.
 
 | Key | Action |
 |---|---|
@@ -19,6 +19,8 @@ Double-click **`Play.bat`** (or run `build/AstralAges.exe`). F11 toggles fullscr
 | R | Drink a flask |
 | H | Whistle for your horse |
 | Tab, M, J | Menu, Map, Atlas |
+| F1 | Show the controls in game |
+| F11 | Fullscreen |
 
 Run at a wall to wall-jump off it. Falling into a ledge grabs it.
 
@@ -29,9 +31,15 @@ Run at a wall to wall-jump off it. Falling into a ledge grabs it.
 - **Looks:** each fantasy has its own treatment. Dark and Astral get the crunchy deep-fried look, Light and Adventure are oil paint, the historical Ages are pixel painterly, Space shimmers.
 - **Abilities:** double jump from the first main quest, air dash from DJ Grubnuk's quest, glide from the Opal Sage's climb, Moon Step at the top of Hatmount, horse from Captain Brenna at Castle Greywatch.
 
-## Graphics
+## Graphics and settings
 
-Medium is the default and is tuned for this laptop's Iris Xe. Change it on the title screen or under Menu, Settings. Grass and tree density apply after a restart.
+Medium is the default and is tuned for this laptop's Iris Xe. Settings is on the title screen and in the menu: quality preset, retro pixels, render scale, field of view, vsync, fullscreen, frame-rate counter, mouse sensitivity, invert look, music and effects volume. Grass and tree density apply after a restart.
+
+Retro pixels is on by default: the world renders at 540 lines (720 on High and Ultra) and is shown with crisp pixels, the look of an early-2000s RPG. Turn it off for a smooth full-resolution image.
+
+Each of the 39 regions has its own colour grade and fog distance: night places close in at 200 to 300 m, daytime eras keep longer views. Lanterns line every road; under night and dusk skies they burn and real light follows you from post to post.
+
+The map starts under fog and clears as you explore. Drag to pan, scroll to zoom, and click a waystone you have touched to travel there.
 
 ## Rebuilding
 
@@ -42,10 +50,16 @@ node tools/bake/bake_world.mjs       terrain, biomes, flora placement, roads, ri
 node tools/bake/bake_textures.mjs    moons, suns, planets, foliage, noise
 node tools/bake/bake_flora.mjs       trees and plants
 node tools/bake/bake_landmarks.mjs   all 88 landmark kits
-node tools/bake/bake_chars.mjs       the cast
+node tools/bake/bake_chars.mjs       the sculpted cast
+node tools/bake/bake_hero.mjs        the hero and the ten plate-armoured knights
+node tools/bake/bake_moonfaces.mjs   the hag moon and skull moon
+node tools/bake/bake_detail_tex.mjs  chainmail, plate and horn detail maps
+node tools/bake/bake_ui.mjs          interface art and the painted world map
+node tools/bake/bake_designed_tex.mjs  ground, road, wall, roof, wood and bark textures (then --import and build_arrays.gd)
 node tools/bake/bake_audio.mjs       soundtrack and sound effects
 node tools/bake/content.mjs          quests, dialogue, items, enemies
 tools/godot/Godot_v4.7.2-stable_win64_console.exe --headless --path . --import
+tools/godot/Godot_v4.7.2-stable_win64_console.exe --headless --path . --script tools/build_arrays.gd
 tools/godot/Godot_v4.7.2-stable_win64_console.exe --headless --path . --export-release Windows build/AstralAges.exe
 ```
 
