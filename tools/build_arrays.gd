@@ -11,9 +11,11 @@ func _init() -> void:
 	var normal: Array[Image] = []
 	for n in LAYERS:
 		var dir := "res://assets/textures/pbr/%s/" % n
-		var a := Image.load_from_file(dir + "albedo.jpg")
-		var r := Image.load_from_file(dir + "rough.jpg")
-		var nm := Image.load_from_file(dir + "normal.jpg")
+		# designed textures (png) take precedence over the photographed ones (jpg)
+		var ext := ".png" if FileAccess.file_exists(dir + "albedo.png") else ".jpg"
+		var a := Image.load_from_file(dir + "albedo" + ext)
+		var r := Image.load_from_file(dir + "rough" + ext)
+		var nm := Image.load_from_file(dir + "normal" + ext)
 		for img in [a, r, nm]:
 			img.convert(Image.FORMAT_RGBA8)
 			if img.get_width() != SIZE or img.get_height() != SIZE:
