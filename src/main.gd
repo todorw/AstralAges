@@ -1,14 +1,8 @@
 extends Node3D
 ## Root of the running game: assembles world systems, runs the title screen and the game loop.
 
-const STYLE := {
-	"dark": {"crunch": .55, "paint": 0.0, "pixel": 0.0, "glitter": 0.0, "saturation": 1.35, "contrast": 1.12, "vignette": .5},
-	"astral": {"crunch": .85, "paint": 0.0, "pixel": 0.0, "glitter": .15, "saturation": 1.6, "contrast": 1.16, "vignette": .4},
-	"light": {"crunch": .1, "paint": 1.0, "pixel": 0.0, "glitter": 0.0, "saturation": 1.12, "contrast": 1.03, "vignette": .15},
-	"adventure": {"crunch": .15, "paint": .7, "pixel": 0.0, "glitter": 0.0, "saturation": 1.15, "contrast": 1.08, "vignette": .3},
-	"space": {"crunch": .4, "paint": 0.0, "pixel": 0.0, "glitter": 1.0, "saturation": 1.25, "contrast": 1.2, "vignette": .45},
-	"ages": {"crunch": .22, "paint": 0.0, "pixel": 1.0, "glitter": 0.0, "saturation": 1.35, "contrast": 1.1, "vignette": .2},
-}
+# every region carries its own grade (world.json regions[].grade): tint, saturation, contrast, crunch, vignette
+const GRADE_KEYS := ["crunch", "saturation", "contrast", "vignette"]
 const INPUTS := {
 	"forward": [KEY_W], "back": [KEY_S], "left": [KEY_A], "right": [KEY_D], "jump": [KEY_SPACE], "sprint": [KEY_SHIFT],
 	"interact": [KEY_E], "bolt": [KEY_Q], "roll": [KEY_C, KEY_CTRL], "potion": [KEY_R], "whistle": [KEY_H], "menu": [KEY_TAB, KEY_I], "map": [KEY_M], "journal": [KEY_J], "pause": [KEY_ESCAPE],
@@ -18,6 +12,8 @@ var terrain: Terrain
 var sky: SkySystem
 var water: WaterSystem
 var grass: GrassSystem
+var clutter: ClutterSystem
+var lanterns: LanternSystem
 var flora: FloraSystem
 var landmarks: LandmarkSystem
 var populate: Populate
@@ -27,6 +23,7 @@ var player: Player
 var free_cam: Camera3D
 var post_mat: ShaderMaterial
 var style := {}
+var style_tint := Vector3.ONE
 var region_id := ""
 var ambience: GPUParticles3D
 var amb_kind := ""
@@ -35,10 +32,12 @@ var in_game := false
 var title_t := 0.0
 var active_boss: Boss
 var save_t := 0.0
+var explore_t := 0.0
 var dev := false
 
 func _ready() -> void:
 	Game.main = self
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_register_inputs()
 	terrain = Terrain.new()
 	add_child(terrain)
@@ -48,6 +47,10 @@ func _ready() -> void:
 	add_child(water)
 	grass = GrassSystem.new()
 	add_child(grass)
+	clutter = ClutterSystem.new()
+	add_child(clutter)
+	lanterns = LanternSystem.new()
+	add_child(lanterns)
 	flora = FloraSystem.new()
 	add_child(flora)
 	landmarks = LandmarkSystem.new()
@@ -66,6 +69,7 @@ func _ready() -> void:
 	ui = GameUI.new()
 	add_child(ui)
 	apply_quality()
+	get_viewport().size_changed.connect(apply_quality)
 	dev = Dev.active
 	sky.set_sky("moonteal", true)
 	if dev:
@@ -101,32 +105,59 @@ func _make_post() -> void:
 	post_mat.shader = load("res://shaders/post.gdshader")
 	rect.material = post_mat
 	layer.add_child(rect)
-	style = STYLE.dark.duplicate()
+	_grade(Game.world.regions[0], 1.0)
 
 func apply_quality() -> void:
 	var q := Game.quality
 	var vp := get_viewport()
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q < 3 else Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = [.6, .72, .85, 1.0][q]
+	if Game.retro:
+		# render straight at the retro height; the post pass samples exactly those pixels
+		var lines: float = [450.0, 540.0, 600.0, 720.0][q]
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		vp.scaling_3d_scale = clampf(lines / max(1.0, float(vp.get_visible_rect().size.y)), .25, 1.0)
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		post_mat.set_shader_parameter("retro_lines", lines)
+	else:
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if q < 3 else Viewport.SCALING_3D_MODE_BILINEAR
+		vp.scaling_3d_scale = Game.render_scale if Game.render_scale > 0.0 else preset_scale()
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		post_mat.set_shader_parameter("retro_lines", 0.0)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if Game.vsync else DisplayServer.VSYNC_DISABLED)
+	if not Dev.active:
+		var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		if Game.fullscreen != fs:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if Game.fullscreen else DisplayServer.WINDOW_MODE_MAXIMIZED)
 	sky.sun.directional_shadow_max_distance = [140.0, 200.0, 280.0, 380.0][q]
 	sky.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	RenderingServer.directional_shadow_atlas_set_size([1536, 2048, 3072, 4096][q], true)
 	sky.env.volumetric_fog_enabled = q >= 2
 	sky.env.ssao_enabled = q >= 2
 	sky.env.glow_enabled = true
-	post_mat.set_shader_parameter("paint_quality", float(q))
 	Engine.max_fps = 0
 
-func set_style(family: String, instant := false) -> void:
+func preset_scale() -> float:
+	return [.6, .72, .85, 1.0][Game.quality]
+
+func set_style(reg: Dictionary, instant := false) -> void:
 	if instant:
-		style = STYLE[family].duplicate()
+		_grade(reg, 1.0)
+
+## eases the post grade toward a region's palette; k = 1 snaps
+func _grade(reg: Dictionary, k: float) -> void:
+	var g: Dictionary = reg.grade
+	for key in GRADE_KEYS:
+		style[key] = lerpf(style.get(key, g[key]), g[key], k)
+		post_mat.set_shader_parameter(key, style[key])
+	var t: Array = g.tint
+	style_tint = style_tint.lerp(Vector3(t[0], t[1], t[2]), k)
+	post_mat.set_shader_parameter("tint", style_tint)
 
 func dev_pose(x: float, up: float, z: float, yaw: float, pitch: float, skyname := "") -> Camera3D:
 	var y := Game.height_at(x, z) + up
 	free_cam.global_position = Vector3(x, max(y, 2.0), z)
 	free_cam.rotation_degrees = Vector3(pitch, yaw, 0)
 	sky.set_sky(skyname if skyname != "" else Game.sky_at(x, z), true)
-	set_style(Game.region_at(x, z).family, true)
+	set_style(Game.region_at(x, z), true)
 	return free_cam
 
 # ---- flow ----
@@ -175,6 +206,8 @@ func travel_to(at: Vector3) -> void:
 	p.y = Game.height_at(p.x, p.z) + 1.0
 	player.global_position = p
 	player.velocity = Vector3.ZERO
+	player.reset_physics_interpolation()
+	player.pivot_s = Vector3.INF
 	terrain.update_collision(p)
 	flora.update_collision(p)
 	ui.fade_to(0.0, .6)
@@ -225,6 +258,8 @@ func show_ending() -> void:
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F11:
 		var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		Game.fullscreen = not fs
+		Game.save_settings()
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -268,16 +303,16 @@ func _process(delta: float) -> void:
 		_track_region(focus)
 		if active_boss and is_instance_valid(active_boss):
 			ui.boss_bar.value = active_boss.hp
+		explore_t -= delta
+		if explore_t <= 0.0:
+			explore_t = .5
+			Game.explore(focus)
 		save_t += delta
 		if save_t > 45.0:
 			save_t = 0.0
 			Game.save_game()
 	var reg: Dictionary = Game.region_at(focus.x, focus.z)
-	var t: Dictionary = STYLE[reg.family]
-	var k := 1.0 - exp(-delta * 0.9)
-	for key in style:
-		style[key] = lerpf(style[key], t[key], k)
-		post_mat.set_shader_parameter(key, style[key])
+	_grade(reg, 1.0 - exp(-delta * 0.9))
 	if not dev or in_game:
 		sky.set_sky(Game.sky_at(focus.x, focus.z), dev)
 	_ambience(focus)
